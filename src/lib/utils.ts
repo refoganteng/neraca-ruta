@@ -27,11 +27,39 @@ export function formatIDR(amount: number | null | undefined, compact = false): s
   }).format(val);
 }
 
+export const APP_TIMEZONE = "Asia/Jakarta";
+
+export function getJakartaDateParts(date: Date = new Date()): {
+  year: number;
+  month: number;
+  day: number;
+} {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: APP_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const year = Number(parts.find((p) => p.type === "year")?.value ?? 0);
+  const month = Number(parts.find((p) => p.type === "month")?.value ?? 1);
+  const day = Number(parts.find((p) => p.type === "day")?.value ?? 1);
+  return { year, month, day };
+}
+
+export function getJakartaTodayISO(date: Date = new Date()): string {
+  const { year, month, day } = getJakartaDateParts(date);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 export function formatDateID(dateStr: string): string {
   if (!dateStr) return "-";
-  const d = new Date(dateStr.includes("T") ? dateStr : `${dateStr}T00:00:00`);
+  const d = new Date(
+    dateStr.includes("T") ? dateStr : `${dateStr}T00:00:00+07:00`
+  );
   if (Number.isNaN(d.getTime())) return dateStr;
   return new Intl.DateTimeFormat("id-ID", {
+    timeZone: APP_TIMEZONE,
     day: "numeric",
     month: "short",
     year: "numeric",

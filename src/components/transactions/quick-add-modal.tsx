@@ -16,21 +16,47 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn, FAMILY_ROLE_LABELS } from "@/lib/utils";
+import {
+  cn,
+  FAMILY_ROLE_LABELS,
+  getJakartaTodayISO,
+  TX_TYPE_LABELS,
+} from "@/lib/utils";
 import type {
   AccountWithBalance,
   CategoryItem,
   GoalWithBalance,
   HouseholdMember,
   SavingUsageStatus,
+  TransactionRow,
 } from "@/types/database";
 
 export type QuickAddTab = "expense" | "income" | "saving" | "move";
+
+const SPECIAL_TX_TYPES = new Set([
+  "opening_balance",
+  "balance_adjustment",
+  "investment_return",
+]);
+
+function extractGoldFromNotes(rawNotes: string | null | undefined): {
+  grams: string;
+  cleanNotes: string;
+} {
+  if (!rawNotes) return { grams: "", cleanNotes: "" };
+  const match = rawNotes.match(/^\[gram:([0-9.,]+)\]\s*/i);
+  if (!match) return { grams: "", cleanNotes: rawNotes };
+  return {
+    grams: match[1],
+    cleanNotes: rawNotes.slice(match[0].length),
+  };
+}
 
 interface QuickAddModalProps {
   open: boolean;
   onClose: () => void;
   defaultTab?: QuickAddTab;
+  initialTransaction?: TransactionRow | null;
   householdId: string;
   currentMember: HouseholdMember | null;
   members: HouseholdMember[];
@@ -42,13 +68,19 @@ interface QuickAddModalProps {
 
 export function QuickAddModal(props: QuickAddModalProps) {
   if (!props.open) return null;
-  return <QuickAddModalInner key={`${props.defaultTab ?? "expense"}-open`} {...props} />;
+  return (
+    <QuickAddModalInner
+      key={`${props.initialTransaction?.id ?? "new"}-${props.defaultTab ?? "expense"}-open`}
+      {...props}
+    />
+  );
 }
 
 function QuickAddModalInner({
   open,
   onClose,
   defaultTab = "expense",
+  initialTransaction = null,
   householdId,
   currentMember,
   members,
@@ -57,6 +89,11 @@ function QuickAddModalInner({
   categories,
   onSaved,
 }: QuickAddModalProps) {
+  const isEdit = Boolean(initialTransaction);
+  const isSpecialEdit = Boolean(
+    initialTransaction && SPECIAL_TX_TYPES.has(initialTransaction.type)
+  );
+
   const freespaceAccounts = React.useMemo(
     () => accounts.filter((a) => a.type === "freespace"),
     [accounts]
@@ -74,35 +111,90 @@ function QuickAddModalInner({
     [categories]
   );
 
-  const [tab, setTab] = React.useState<QuickAddTab>(defaultTab);
-  const [moveMode, setMoveMode] = React.useState<"transfer_fs" | "transfer_sv" | "reallocate">(
-    "transfer_fs"
+  const derivedInitialTab: QuickAddTab = React.useMemo(() => {
+    if (!initialTransaction) return defaultTab;
+    if (initialTransaction.type === "income") return "income";
+    if (initialTransaction.type === "saving_deposit") return "saving";
+    if (
+      initialTransaction.type === "transfer" ||
+      initialTransaction.type === "reallocate"
+    ) {
+      return "move";
+    }
+    return "expense";
+  }, [initialTransaction, defaultTab]);
+
+  const derivedInitialMoveMode = React.useMemo<
+    "transfer_fs" | "transfer_sv" | "reallocate"
+  >(() => {
+    if (!initialTransaction) return "transfer_fs";
+    if (initialTransaction.type === "reallocate") return "reallocate";
+    if (initialTransaction.type === "transfer") {
+      const src = accounts.find((a) => a.id === initialTransaction.source_account_id);
+      if (src?.type === "saving") return "transfer_sv";
+    }
+    return "transfer_fs";
+  }, [initialTransaction, accounts]);
+
+  const parsedNotes = React.useMemo(
+    () => extractGoldFromNotes(initialTransaction?.notes),
+    [initialTransaction]
   );
 
-  const [date, setDate] = React.useState(() => new Date().toISOString().slice(0, 10));
-  const [amount, setAmount] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const [notes, setNotes] = React.useState("");
-  const [goldGrams, setGoldGrams] = React.useState("");
-  const [categoryId, setCategoryId] = React.useState(
-    defaultTab === "income"
+  const [tab, setTab] = React.useState<QuickAddTab>(derivedInitialTab);
+  const [moveMode, setMoveMode] = React.useState<"transfer_fs" | "transfer_sv" | "reallocate">(
+    derivedInitialMoveMode
+  );
+
+  const [date, setDate] = React.useState(
+    () => initialTransaction?.date ?? getJakartaTodayISO()
+  );
+  const [amount, setAmount] = React.useState(
+    () => (initialTransaction ? String(Math.abs(initialTransaction.amount)) : "")
+  );
+  const [description, setDescription] = React.useState(
+    () => initialTransaction?.description ?? ""
+  );
+  const [notes, setNotes] = React.useState(() => parsedNotes.cleanNotes);
+  const [goldGrams, setGoldGrams] = React.useState(() => parsedNotes.grams);
+  const [categoryId, setCategoryId] = React.useState(() => {
+    if (initialTransaction?.category_id) return initialTransaction.category_id;
+    return derivedInitialTab === "income"
       ? incomeCategories[0]?.id ?? ""
-      : expenseCategories[0]?.id ?? ""
-  );
-  const [sourceAccountId, setSourceAccountId] = React.useState(
-    freespaceAccounts[0]?.id ?? accounts[0]?.id ?? ""
-  );
-  const [targetAccountId, setTargetAccountId] = React.useState(
-    defaultTab === "saving"
+      : expenseCategories[0]?.id ?? "";
+  });
+  const [sourceAccountId, setSourceAccountId] = React.useState(() => {
+    if (initialTransaction?.source_account_id) return initialTransaction.source_account_id;
+    return freespaceAccounts[0]?.id ?? accounts[0]?.id ?? "";
+  });
+  const [targetAccountId, setTargetAccountId] = React.useState(() => {
+    if (initialTransaction?.target_account_id) return initialTransaction.target_account_id;
+    return derivedInitialTab === "saving"
       ? savingAccounts[0]?.id ?? ""
-      : freespaceAccounts[0]?.id ?? ""
+      : freespaceAccounts[0]?.id ?? "";
+  });
+  const [sourceGoalId, setSourceGoalId] = React.useState(
+    () => initialTransaction?.source_goal_id ?? goals[0]?.id ?? ""
   );
-  const [sourceGoalId, setSourceGoalId] = React.useState(goals[0]?.id ?? "");
-  const [targetGoalId, setTargetGoalId] = React.useState(goals[0]?.id ?? "");
-  const [usageStatus, setUsageStatus] = React.useState<SavingUsageStatus>("habis_pakai");
-  const [actorValue, setActorValue] = React.useState<string>(
-    currentMember?.id ?? "bersama"
+  const [targetGoalId, setTargetGoalId] = React.useState(
+    () => initialTransaction?.target_goal_id ?? goals[0]?.id ?? ""
   );
+  const [usageStatus, setUsageStatus] = React.useState<SavingUsageStatus>(
+    () => initialTransaction?.saving_usage_status ?? "habis_pakai"
+  );
+  const [actorValue, setActorValue] = React.useState<string>(() => {
+    if (initialTransaction) {
+      if (initialTransaction.actor_member_id) return initialTransaction.actor_member_id;
+      if (initialTransaction.actor) {
+        const matched = members.find(
+          (m) => m.display_name.toLowerCase() === initialTransaction.actor?.toLowerCase()
+        );
+        if (matched) return matched.id;
+      }
+      return "bersama";
+    }
+    return currentMember?.id ?? "bersama";
+  });
 
   const [saving, setSaving] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
@@ -116,8 +208,11 @@ function QuickAddModalInner({
     [accounts, targetAccountId]
   );
   const isExpenseFromSaving =
-    tab === "expense" && selectedSourceAccount?.type === "saving";
+    !isSpecialEdit && tab === "expense" && selectedSourceAccount?.type === "saving";
   const isGoldTransaction =
+    (isSpecialEdit &&
+      (selectedTargetAccount?.institution_type === "gold" ||
+        selectedSourceAccount?.institution_type === "gold")) ||
     (tab === "saving" && selectedTargetAccount?.institution_type === "gold") ||
     (tab === "expense" && selectedSourceAccount?.institution_type === "gold");
 
@@ -194,18 +289,50 @@ function QuickAddModalInner({
           ? `[gram:${gramNum}] ${notes.trim()}`.trim()
           : notes.trim() || null;
 
+      const effectiveAmount =
+        isSpecialEdit && initialTransaction && initialTransaction.amount < 0
+          ? -numericAmount
+          : numericAmount;
+
       let payload: Record<string, unknown> = {
         household_id: householdId,
         date,
-        amount: numericAmount,
+        amount: effectiveAmount,
         actor_member_id: actorMemberId,
         actor: actorName,
-        created_by: user?.id ?? null,
         description: description.trim(),
         notes: formattedNotes,
+        category_id: null,
+        source_account_id: null,
+        target_account_id: null,
+        source_goal_id: null,
+        target_goal_id: null,
+        saving_usage_status: null,
       };
 
-      if (tab === "expense") {
+      if (!isEdit) {
+        payload.created_by = user?.id ?? null;
+      }
+
+      if (isSpecialEdit && initialTransaction) {
+        payload = {
+          ...payload,
+          type: initialTransaction.type,
+          source_account_id: initialTransaction.source_account_id
+            ? sourceAccountId || null
+            : null,
+          target_account_id:
+            initialTransaction.target_account_id || !initialTransaction.source_account_id
+              ? targetAccountId || null
+              : null,
+          source_goal_id: initialTransaction.source_goal_id
+            ? sourceGoalId || null
+            : null,
+          target_goal_id: initialTransaction.target_goal_id
+            ? targetGoalId || null
+            : null,
+        };
+      } else if (tab === "expense") {
         if (!sourceAccountId) throw new Error("Pilih sumber dana terlebih dahulu.");
         if (isExpenseFromSaving) {
           if (!sourceGoalId) throw new Error("Pilih alokasi tabungan yang digunakan.");
@@ -272,7 +399,13 @@ function QuickAddModalInner({
         }
       }
 
-      const { error } = await supabase.from("transactions").insert(payload);
+      const { error } =
+        isEdit && initialTransaction
+          ? await supabase
+              .from("transactions")
+              .update(payload)
+              .eq("id", initialTransaction.id)
+          : await supabase.from("transactions").insert(payload);
       if (error) throw new Error(error.message);
 
       onSaved();
@@ -295,41 +428,50 @@ function QuickAddModalInner({
     <Modal
       open={open}
       onClose={onClose}
-      title="Catat Transaksi"
-      description="Setiap transaksi langsung memperbarui saldo wadah dan alokasi secara otomatis."
+      title={isEdit ? "Edit Transaksi" : "Catat Transaksi"}
+      description="Setiap perubahan langsung memperbarui saldo wadah dan alokasi secara otomatis."
       className="sm:max-w-2xl"
     >
-      <div
-        role="tablist"
-        aria-label="Jenis transaksi"
-        className="grid grid-cols-4 gap-1 rounded-xl bg-[var(--bg-subtle)] p-1 mb-5"
-      >
-        {tabItems.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => handleTabChange(item.id)}
-              className={cn(
-                "flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-medium transition-colors",
-                active
-                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      {isSpecialEdit && initialTransaction ? (
+        <div className="mb-5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+          Jenis transaksi:{" "}
+          <span className="font-semibold text-[var(--text-primary)]">
+            {TX_TYPE_LABELS[initialTransaction.type] ?? initialTransaction.type}
+          </span>
+        </div>
+      ) : (
+        <div
+          role="tablist"
+          aria-label="Jenis transaksi"
+          className="grid grid-cols-4 gap-1 rounded-xl bg-[var(--bg-subtle)] p-1 mb-5"
+        >
+          {tabItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleTabChange(item.id)}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-medium transition-colors",
+                  active
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {tab === "move" ? (
+        {!isSpecialEdit && tab === "move" ? (
           <div className="space-y-1.5">
             <Label>Jenis Mutasi Internal</Label>
             <ShadcnSelect
@@ -379,8 +521,64 @@ function QuickAddModalInner({
           </div>
         </div>
 
+        {/* SPECIAL EDIT FIELDS (opening_balance / balance_adjustment / investment_return) */}
+        {isSpecialEdit && initialTransaction ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="space-y-1.5">
+              <Label>Wadah</Label>
+              <ShadcnSelect
+                value={
+                  initialTransaction.source_account_id
+                    ? sourceAccountId
+                    : targetAccountId
+                }
+                onValueChange={(v) => {
+                  if (initialTransaction.source_account_id) setSourceAccountId(v);
+                  else setTargetAccountId(v);
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Pilih wadah" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.name} ({a.type === "freespace" ? "Freespace" : "Tabungan"})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </ShadcnSelect>
+            </div>
+            {initialTransaction.target_goal_id || initialTransaction.source_goal_id ? (
+              <div className="space-y-1.5">
+                <Label>Alokasi Tabungan</Label>
+                <ShadcnSelect
+                  value={
+                    initialTransaction.source_goal_id ? sourceGoalId : targetGoalId
+                  }
+                  onValueChange={(v) => {
+                    if (initialTransaction.source_goal_id) setSourceGoalId(v);
+                    else setTargetGoalId(v);
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pilih alokasi" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {goals.map((g) => (
+                      <SelectItem key={g.id} value={g.id}>
+                        {g.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </ShadcnSelect>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         {/* EXPENSE FIELDS */}
-        {tab === "expense" ? (
+        {!isSpecialEdit && tab === "expense" ? (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
@@ -477,7 +675,7 @@ function QuickAddModalInner({
         ) : null}
 
         {/* INCOME FIELDS */}
-        {tab === "income" ? (
+        {!isSpecialEdit && tab === "income" ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="space-y-1.5">
               <Label>Masuk ke Wadah Freespace</Label>
@@ -516,7 +714,7 @@ function QuickAddModalInner({
         ) : null}
 
         {/* SAVING DEPOSIT FIELDS */}
-        {tab === "saving" ? (
+        {!isSpecialEdit && tab === "saving" ? (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <Label>Dari Freespace</Label>
@@ -573,7 +771,7 @@ function QuickAddModalInner({
         ) : null}
 
         {/* MOVE / REALLOCATE FIELDS */}
-        {tab === "move" ? (
+        {!isSpecialEdit && tab === "move" ? (
           moveMode === "reallocate" ? (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5">
@@ -744,7 +942,11 @@ function QuickAddModalInner({
             Batal
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "Menyimpan..." : "Simpan Transaksi"}
+            {saving
+              ? "Menyimpan..."
+              : isEdit
+                ? "Simpan Perubahan"
+                : "Simpan Transaksi"}
           </Button>
         </div>
       </form>

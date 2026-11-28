@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { useTheme } from "@/components/theme-provider";
 import { CreatorFooter } from "@/components/layout/creator-footer";
-import { cn } from "@/lib/utils";
+import { cn, getJakartaTodayISO } from "@/lib/utils";
 import type { CategoryType, FamilyRole, InstitutionType } from "@/types/database";
 
 interface DraftAccount {
@@ -199,7 +199,7 @@ export default function OnboardingPage() {
       );
 
       // Insert SAVEbefore (opening_balance) entries where opening_balance > 0
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getJakartaTodayISO();
       const openingRows = validAccounts
         .map((a) => {
           const amt = parseInt(a.opening_balance || "0", 10) || 0;

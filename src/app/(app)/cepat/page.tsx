@@ -1,5 +1,6 @@
 import { createClient, getHouseholdContext } from "@/lib/supabase/server";
 import { QuickEntryClient } from "@/components/quick/quick-entry-client";
+import { getJakartaDateParts } from "@/lib/utils";
 import type {
   AccountWithBalance,
   CategoryItem,
@@ -12,9 +13,7 @@ export default async function CepatPage() {
   if (!ctx?.household) return null;
 
   const supabase = await createClient();
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
+  const { year, month } = getJakartaDateParts();
 
   const [{ data: sumData }, { data: cats }] = await Promise.all([
     supabase.rpc("get_dashboard_summary", {

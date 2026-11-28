@@ -1,5 +1,6 @@
 import { createClient, getHouseholdContext } from "@/lib/supabase/server";
 import { DashboardClient } from "@/components/dashboard/dashboard-client";
+import { getJakartaDateParts } from "@/lib/utils";
 import {
   buildLast12Months,
   computeCumulativeSavingsSeries,
@@ -14,9 +15,7 @@ export default async function DashboardPage() {
 
   const householdId = ctx.household.id;
   const supabase = await createClient();
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
+  const { year, month } = getJakartaDateParts();
   const slots12 = buildLast12Months(year, month);
 
   const [sumRes, goalFlowsRes, matrixRes, ...monthlyCatResults] = await Promise.all([

@@ -5,12 +5,19 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Pencil,
   Plus,
   Search,
   Trash2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { cn, formatDateID, formatIDR, TX_TYPE_LABELS } from "@/lib/utils";
+import {
+  cn,
+  formatDateID,
+  formatIDR,
+  getJakartaDateParts,
+  TX_TYPE_LABELS,
+} from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, Input, Skeleton } from "@/components/ui/primitives";
@@ -39,10 +46,11 @@ type RangeChip = "1m" | "3m" | "1y" | "all";
 
 function computeRangeStart(chip: RangeChip): string | null {
   if (chip === "all") return null;
-  const d = new Date();
-  if (chip === "1m") d.setMonth(d.getMonth() - 1);
-  else if (chip === "3m") d.setMonth(d.getMonth() - 3);
-  else if (chip === "1y") d.setFullYear(d.getFullYear() - 1);
+  const { year, month, day } = getJakartaDateParts();
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (chip === "1m") d.setUTCMonth(d.getUTCMonth() - 1);
+  else if (chip === "3m") d.setUTCMonth(d.getUTCMonth() - 3);
+  else if (chip === "1y") d.setUTCFullYear(d.getUTCFullYear() - 1);
   return d.toISOString().slice(0, 10);
 }
 
@@ -85,6 +93,7 @@ export function TransactionsClient({
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [quickOpen, setQuickOpen] = React.useState(openAddInitially);
+  const [editingTx, setEditingTx] = React.useState<TransactionRow | null>(null);
   const [reloadTick, setReloadTick] = React.useState(0);
 
   React.useEffect(() => {
@@ -107,7 +116,8 @@ export function TransactionsClient({
         let query = supabase
           .from("transactions")
           .select(
-            `id, date, type, amount, description, notes, actor, saving_usage_status,
+            `id, date, type, amount, description, notes, actor, actor_member_id,
+             category_id, source_account_id, target_account_id, source_goal_id, target_goal_id, saving_usage_status,
              category:categories(name),
              source_account:accounts!transactions_source_account_id_fkey(name),
              target_account:accounts!transactions_target_account_id_fkey(name),
@@ -309,7 +319,13 @@ export function TransactionsClient({
             <Download className="h-4 w-4" aria-hidden="true" />
             Ekspor CSV
           </Button>
-          <Button type="button" onClick={() => setQuickOpen(true)}>
+          <Button
+            type="button"
+            onClick={() => {
+              setEditingTx(null);
+              setQuickOpen(true);
+            }}
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Catat Transaksi
           </Button>
@@ -666,15 +682,28 @@ export function TransactionsClient({
                             {isPositive ? "+" : isExpense ? "-" : ""}
                             {formatIDR(r.amount)}
                           </td>
-                          <td className="py-3 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(r.id, r.description)}
-                              aria-label={`Hapus transaksi ${r.description}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
-                            >
-                              <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            </button>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingTx(r);
+                                  setQuickOpen(true);
+                                }}
+                                aria-label={`Edit transaksi ${r.description}`}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                              >
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(r.id, r.description)}
+                                aria-label={`Hapus transaksi ${r.description}`}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -732,13 +761,25 @@ export function TransactionsClient({
                           {r.source_account?.name || r.target_account?.name || "-"}
                           {r.category?.name ? ` • ${r.category.name}` : ""}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(r.id, r.description)}
-                          className="text-xs text-[var(--danger-text)] hover:underline"
-                        >
-                          Hapus
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingTx(r);
+                              setQuickOpen(true);
+                            }}
+                            className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(r.id, r.description)}
+                            className="text-xs text-[var(--danger-text)] hover:underline"
+                          >
+                            Hapus
+                          </button>
+                        </div>
                       </div>
                     </li>
                   );
@@ -809,7 +850,11 @@ export function TransactionsClient({
 
       <QuickAddModal
         open={quickOpen}
-        onClose={() => setQuickOpen(false)}
+        onClose={() => {
+          setQuickOpen(false);
+          setEditingTx(null);
+        }}
+        initialTransaction={editingTx}
         householdId={householdId}
         currentMember={currentMember}
         members={members}

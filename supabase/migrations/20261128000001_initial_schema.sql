@@ -141,6 +141,23 @@ CREATE TABLE IF NOT EXISTS public.reconciliations (
 CREATE INDEX IF NOT EXISTS idx_recon_household_checked
   ON public.reconciliations (household_id, checked_at DESC);
 
+CREATE TABLE IF NOT EXISTS public.reminders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  household_id uuid NOT NULL REFERENCES public.households(id) ON DELETE CASCADE,
+  title text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  days smallint[] NOT NULL DEFAULT '{1,14,28}',
+  action_path text NOT NULL DEFAULT '/wadah',
+  action_label text NOT NULL DEFAULT 'Buka Wadah & Cek Saldo',
+  is_enabled boolean NOT NULL DEFAULT true,
+  is_default boolean NOT NULL DEFAULT false,
+  created_by uuid REFERENCES auth.users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_reminders_household
+  ON public.reminders (household_id, is_enabled);
+
 -- ============================================================================
 -- 2. HELPER FUNCTIONS (SECURITY DEFINER)
 -- ============================================================================
@@ -270,6 +287,22 @@ BEGIN
     (v_household_id, 'Kesehatan', 'expense', 0, false),
     (v_household_id, 'Pengeluaran Lainnya', 'expense', 0, false);
 
+  -- Create default monthly Freespace balancing reminder
+  INSERT INTO public.reminders (
+    household_id, title, description, days, action_path, action_label, is_enabled, is_default, created_by
+  )
+  VALUES (
+    v_household_id,
+    'Cek Balancing Freespace',
+    'Cocokkan saldo nyata rekening & dompet Freespace dengan catatan NERUTA di akhir dan awal bulan agar neraca selalu seimbang.',
+    ARRAY[1, 14, 28]::smallint[],
+    '/wadah',
+    'Buka Wadah & Cek Saldo',
+    true,
+    true,
+    v_uid
+  );
+
   RETURN v_household_id;
 END;
 $$;
@@ -285,6 +318,7 @@ ALTER TABLE public.saving_goals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reconciliations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.reminders ENABLE ROW LEVEL SECURITY;
 
 -- households
 CREATE POLICY "households_select_member" ON public.households
@@ -329,6 +363,11 @@ CREATE POLICY "transactions_all_member" ON public.transactions
 
 -- reconciliations
 CREATE POLICY "reconciliations_all_member" ON public.reconciliations
+  FOR ALL USING (public.is_household_member(household_id))
+  WITH CHECK (public.is_household_member(household_id));
+
+-- reminders
+CREATE POLICY "reminders_all_member" ON public.reminders
   FOR ALL USING (public.is_household_member(household_id))
   WITH CHECK (public.is_household_member(household_id));
 

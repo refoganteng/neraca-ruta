@@ -1,5 +1,6 @@
 import { createClient, getHouseholdContext } from "@/lib/supabase/server";
 import { BudgetClient } from "@/components/budget/budget-client";
+import { getJakartaDateParts } from "@/lib/utils";
 import type { CategoryItem } from "@/types/database";
 
 export default async function BudgetPage() {
@@ -7,9 +8,7 @@ export default async function BudgetPage() {
   if (!ctx?.household) return null;
 
   const supabase = await createClient();
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
+  const { year, month } = getJakartaDateParts();
 
   const { data } = await supabase.rpc("get_category_budget_summary", {
     p_household_id: ctx.household.id,

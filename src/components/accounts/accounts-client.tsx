@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Archive, CheckCircle2, Pencil, Plus, Scale, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { formatGrams, formatIDR } from "@/lib/utils";
+import { formatGrams, formatIDR, getJakartaTodayISO } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, Input, Label } from "@/components/ui/primitives";
@@ -136,7 +136,7 @@ export function AccountsClient({
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getJakartaTodayISO();
 
       let balancerTxId: string | null = null;
 

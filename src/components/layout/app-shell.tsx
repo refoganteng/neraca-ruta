@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
+  Bell,
+  BellRing,
   ChevronRight,
   LayoutGrid,
   LogOut,
@@ -20,18 +22,31 @@ import {
   Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { cn, FAMILY_ROLE_LABELS } from "@/lib/utils";
+import { cn, FAMILY_ROLE_LABELS, formatIDR } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme-provider";
 import { CreatorFooter } from "@/components/layout/creator-footer";
 import { InstallPwaButton } from "@/components/pwa/install-pwa-button";
-import type { Household, HouseholdMember } from "@/types/database";
+import { ReminderPopup } from "@/components/reminders/reminder-popup";
+import {
+  ReminderProvider,
+  useReminders,
+} from "@/components/reminders/reminder-provider";
+import type {
+  AccountWithBalance,
+  Household,
+  HouseholdMember,
+  ReminderItem,
+} from "@/types/database";
 
 interface AppShellProps {
   household: Household;
   currentMember: HouseholdMember | null;
   userEmail: string;
   userAvatar: string | null;
+  initialReminders: ReminderItem[];
+  remindersTableReady: boolean;
+  freespaceAccounts: AccountWithBalance[];
   children: React.ReactNode;
 }
 
@@ -43,17 +58,37 @@ const NAV_ITEMS = [
   { href: "/budget", label: "Budget", icon: SlidersHorizontal },
 ];
 
-export function AppShell({
+export function AppShell(props: AppShellProps) {
+  return (
+    <ReminderProvider
+      householdId={props.household.id}
+      initialReminders={props.initialReminders}
+      tableReady={props.remindersTableReady}
+    >
+      <AppShellInner {...props} />
+    </ReminderProvider>
+  );
+}
+
+function AppShellInner({
   household,
   currentMember,
   userEmail,
   userAvatar,
+  freespaceAccounts,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
   const [collapsed, setCollapsed] = React.useState(false);
+  const { hydrated: remindersReady, dueToday, openPopup } = useReminders();
+  const dueCount = remindersReady ? dueToday.length : 0;
+
+  const totalFreespace = React.useMemo(
+    () => freespaceAccounts.reduce((sum, a) => sum + Number(a.balance || 0), 0),
+    [freespaceAccounts]
+  );
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -73,6 +108,7 @@ export function AppShell({
     if (pathname.startsWith("/wadah")) return "Wadah & Saldo";
     if (pathname.startsWith("/tabungan")) return "Tabungan & Target";
     if (pathname.startsWith("/budget")) return "Budget & Kategori";
+    if (pathname.startsWith("/reminder")) return "Reminder";
     if (pathname.startsWith("/pengaturan")) return "Pengaturan";
     return "Dashboard";
   }, [pathname]);
@@ -130,7 +166,93 @@ export function AppShell({
           })}
         </nav>
 
-        <div className="p-3 border-t border-[var(--border-default)]">
+        {/* Green Freespace Summary above sidebar separator */}
+        {!collapsed && freespaceAccounts.length > 0 ? (
+          <div className="px-3 pb-3">
+            <Link
+              href="/wadah"
+              className="block rounded-xl border border-[var(--accent-solid)]/30 bg-[var(--accent-tint)] p-3 transition-colors hover:border-[var(--accent-solid)]/55"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-text)]">
+                  Freespace
+                </span>
+                <Wallet
+                  className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="mt-1 font-display text-sm font-bold tabular-nums text-[var(--accent-text)]">
+                {formatIDR(totalFreespace)}
+              </p>
+              <div className="mt-2 pt-2 border-t border-[var(--accent-solid)]/20 space-y-1 max-h-28 overflow-y-auto pr-0.5">
+                {freespaceAccounts.map((acc) => (
+                  <div
+                    key={acc.id}
+                    className="flex items-center justify-between gap-2 text-[11px]"
+                  >
+                    <span className="text-[var(--text-secondary)] truncate">
+                      {acc.name}
+                    </span>
+                    <span className="font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
+                      {formatIDR(acc.balance)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Link>
+          </div>
+        ) : null}
+
+        <div className="p-3 border-t border-[var(--border-default)] space-y-1">
+          <div
+            className={cn(
+              "relative flex items-center rounded-xl transition-colors",
+              pathname.startsWith("/reminder")
+                ? "bg-[var(--accent-tint)] text-[var(--accent-text)]"
+                : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
+              collapsed && "justify-center"
+            )}
+          >
+            <Link
+              href="/reminder"
+              className={cn(
+                "flex-1 min-w-0 flex items-center gap-3 px-3 py-2.5 text-sm font-medium",
+                collapsed && "justify-center px-0"
+              )}
+              title={collapsed ? "Reminder" : undefined}
+            >
+              <Bell className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              {!collapsed ? (
+                <span className="flex items-center gap-2 truncate">
+                  <span className="truncate">Reminder</span>
+                  {dueCount > 0 ? (
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--saving-fill)] px-1.5 text-[10px] font-bold text-white tabular-nums">
+                      {dueCount}
+                    </span>
+                  ) : null}
+                </span>
+              ) : dueCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-3 h-2 w-2 rounded-full bg-[var(--saving-fill)]"
+                />
+              ) : null}
+            </Link>
+
+            {!collapsed ? (
+              <button
+                type="button"
+                onClick={openPopup}
+                aria-label="Tampilkan popup reminder"
+                title="Tampilkan popup reminder"
+                className="mr-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--accent-text)] transition-colors"
+              >
+                <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+
           <Link
             href="/pengaturan"
             className={cn(
@@ -215,6 +337,22 @@ export function AppShell({
                 <Moon className="h-4 w-4" aria-hidden="true" />
               )}
             </Button>
+
+            {/* Mobile: Bell shortcut to Reminder */}
+            <Link
+              href="/reminder"
+              className="lg:hidden relative inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              aria-label="Reminder"
+              title="Reminder"
+            >
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              {dueCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-2 h-2 w-2 rounded-full bg-[var(--saving-fill)]"
+                />
+              ) : null}
+            </Link>
 
             {/* Mobile: Google Avatar links cleanly to Pengaturan */}
             <Link
@@ -341,6 +479,9 @@ export function AppShell({
           );
         })}
       </nav>
+
+      {/* Auto-triggered Monthly Reminder Popup */}
+      <ReminderPopup />
     </div>
   );
 }

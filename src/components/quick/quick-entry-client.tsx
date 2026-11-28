@@ -11,7 +11,13 @@ import {
   PiggyBank,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { cn, FAMILY_ROLE_LABELS, formatIDR, MONTHS_ID } from "@/lib/utils";
+import {
+  cn,
+  FAMILY_ROLE_LABELS,
+  formatIDR,
+  getJakartaTodayISO,
+  MONTHS_ID,
+} from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/primitives";
@@ -86,7 +92,7 @@ export function QuickEntryClient({
   const [moveMode, setMoveMode] = React.useState<"transfer_fs" | "transfer_sv" | "reallocate">(
     "transfer_fs"
   );
-  const [date, setDate] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = React.useState(() => getJakartaTodayISO());
   const [amount, setAmount] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [goldGrams, setGoldGrams] = React.useState("");

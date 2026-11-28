@@ -146,3 +146,16 @@ export interface TransactionRow {
   target_goal?: { name: string } | null;
   actor_member?: { display_name: string; family_role: FamilyRole } | null;
 }
+
+export interface ReminderItem {
+  id: string;
+  household_id: string;
+  title: string;
+  description: string;
+  days: number[];
+  action_path: string;
+  action_label: string;
+  is_enabled: boolean;
+  is_default: boolean;
+  created_at?: string;
+}
