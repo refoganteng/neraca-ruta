@@ -1,0 +1,750 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  CheckCircle2,
+  LayoutGrid,
+  PiggyBank,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { cn, FAMILY_ROLE_LABELS, formatIDR, MONTHS_ID } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input, Label } from "@/components/ui/primitives";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import {
+  ShadcnSelect,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type {
+  AccountWithBalance,
+  CategoryItem,
+  GoalWithBalance,
+  HouseholdMember,
+  SavingUsageStatus,
+} from "@/types/database";
+
+type QuickTab = "expense" | "income" | "saving" | "move";
+
+interface QuickEntryClientProps {
+  householdId: string;
+  currentMember: HouseholdMember | null;
+  members: HouseholdMember[];
+  accounts: AccountWithBalance[];
+  goals: GoalWithBalance[];
+  categories: CategoryItem[];
+  initialStats: {
+    month_income: number;
+    month_expense: number;
+    month_saving: number;
+    total_freespace: number;
+  };
+  year: number;
+  month: number;
+}
+
+export function QuickEntryClient({
+  householdId,
+  currentMember,
+  members,
+  accounts,
+  goals,
+  categories,
+  initialStats,
+  year,
+  month,
+}: QuickEntryClientProps) {
+  const [stats, setStats] = React.useState(initialStats);
+
+  const freespaceAccounts = React.useMemo(
+    () => accounts.filter((a) => a.type === "freespace"),
+    [accounts]
+  );
+  const savingAccounts = React.useMemo(
+    () => accounts.filter((a) => a.type === "saving"),
+    [accounts]
+  );
+  const incomeCategories = React.useMemo(
+    () => categories.filter((c) => c.type === "income"),
+    [categories]
+  );
+  const expenseCategories = React.useMemo(
+    () => categories.filter((c) => c.type === "expense"),
+    [categories]
+  );
+
+  const [tab, setTab] = React.useState<QuickTab>("expense");
+  const [moveMode, setMoveMode] = React.useState<"transfer_fs" | "transfer_sv" | "reallocate">(
+    "transfer_fs"
+  );
+  const [date, setDate] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [amount, setAmount] = React.useState("");
+  const [description, setDescription] = React.useState("");
+  const [goldGrams, setGoldGrams] = React.useState("");
+  const [categoryId, setCategoryId] = React.useState(expenseCategories[0]?.id ?? "");
+  const [sourceAccountId, setSourceAccountId] = React.useState(
+    freespaceAccounts[0]?.id ?? accounts[0]?.id ?? ""
+  );
+  const [targetAccountId, setTargetAccountId] = React.useState(
+    freespaceAccounts[0]?.id ?? ""
+  );
+  const [sourceGoalId, setSourceGoalId] = React.useState(goals[0]?.id ?? "");
+  const [targetGoalId, setTargetGoalId] = React.useState(goals[0]?.id ?? "");
+  const [usageStatus, setUsageStatus] = React.useState<SavingUsageStatus>("habis_pakai");
+  const [actorValue, setActorValue] = React.useState<string>(
+    currentMember?.id ?? "bersama"
+  );
+
+  const [saving, setSaving] = React.useState(false);
+  const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  const selectedSourceAccount = React.useMemo(
+    () => accounts.find((a) => a.id === sourceAccountId),
+    [accounts, sourceAccountId]
+  );
+  const selectedTargetAccount = React.useMemo(
+    () => accounts.find((a) => a.id === targetAccountId),
+    [accounts, targetAccountId]
+  );
+  const isExpenseFromSaving =
+    tab === "expense" && selectedSourceAccount?.type === "saving";
+  const isGoldTransaction =
+    (tab === "saving" && selectedTargetAccount?.institution_type === "gold") ||
+    (tab === "expense" && selectedSourceAccount?.institution_type === "gold");
+
+  const applyDefaults = (
+    nextTab: QuickTab,
+    nextMove: "transfer_fs" | "transfer_sv" | "reallocate" = moveMode
+  ) => {
+    if (nextTab === "expense") {
+      setSourceAccountId(freespaceAccounts[0]?.id ?? accounts[0]?.id ?? "");
+      setCategoryId(expenseCategories[0]?.id ?? "");
+      setSourceGoalId(goals[0]?.id ?? "");
+    } else if (nextTab === "income") {
+      setTargetAccountId(freespaceAccounts[0]?.id ?? "");
+      setCategoryId(incomeCategories[0]?.id ?? "");
+    } else if (nextTab === "saving") {
+      setSourceAccountId(freespaceAccounts[0]?.id ?? "");
+      setTargetAccountId(savingAccounts[0]?.id ?? "");
+      setTargetGoalId(goals[0]?.id ?? "");
+    } else if (nextTab === "move") {
+      if (nextMove === "transfer_fs") {
+        setSourceAccountId(freespaceAccounts[0]?.id ?? "");
+        setTargetAccountId(freespaceAccounts[1]?.id ?? freespaceAccounts[0]?.id ?? "");
+      } else if (nextMove === "transfer_sv") {
+        setSourceAccountId(savingAccounts[0]?.id ?? "");
+        setTargetAccountId(savingAccounts[1]?.id ?? savingAccounts[0]?.id ?? "");
+      } else {
+        setSourceAccountId(savingAccounts[0]?.id ?? "");
+        setTargetAccountId(savingAccounts[0]?.id ?? "");
+        setSourceGoalId(goals[0]?.id ?? "");
+        setTargetGoalId(goals[1]?.id ?? goals[0]?.id ?? "");
+      }
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numericAmount = parseInt(amount.replace(/[^\d]/g, ""), 10);
+    if (!numericAmount || numericAmount <= 0) {
+      setErrorMsg("Masukkan nominal lebih dari Rp 0.");
+      return;
+    }
+    if (!description.trim()) {
+      setErrorMsg("Deskripsi transaksi wajib diisi.");
+      return;
+    }
+
+    setSaving(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      const chosenMember = members.find((m) => m.id === actorValue) ?? null;
+      const gramNum = parseFloat(goldGrams.replace(",", "."));
+      const notes =
+        isGoldTransaction && gramNum > 0 ? `[gram:${gramNum}]` : null;
+
+      let payload: Record<string, unknown> = {
+        household_id: householdId,
+        date,
+        amount: numericAmount,
+        actor_member_id: chosenMember ? chosenMember.id : null,
+        actor: chosenMember ? chosenMember.display_name : "Bersama",
+        created_by: user?.id ?? null,
+        description: description.trim(),
+        notes,
+      };
+
+      if (tab === "expense") {
+        if (isExpenseFromSaving) {
+          payload = {
+            ...payload,
+            type: "expense_from_saving",
+            category_id: categoryId || null,
+            source_account_id: sourceAccountId,
+            source_goal_id: sourceGoalId,
+            saving_usage_status: usageStatus,
+          };
+        } else {
+          payload = {
+            ...payload,
+            type: "expense",
+            category_id: categoryId || null,
+            source_account_id: sourceAccountId,
+          };
+        }
+      } else if (tab === "income") {
+        payload = {
+          ...payload,
+          type: "income",
+          category_id: categoryId || null,
+          target_account_id: targetAccountId,
+        };
+      } else if (tab === "saving") {
+        payload = {
+          ...payload,
+          type: "saving_deposit",
+          source_account_id: sourceAccountId,
+          target_account_id: targetAccountId,
+          target_goal_id: targetGoalId,
+        };
+      } else if (tab === "move") {
+        if (moveMode === "reallocate") {
+          payload = {
+            ...payload,
+            type: "reallocate",
+            source_account_id: sourceAccountId || null,
+            target_account_id: targetAccountId || sourceAccountId || null,
+            source_goal_id: sourceGoalId,
+            target_goal_id: targetGoalId,
+          };
+        } else {
+          payload = {
+            ...payload,
+            type: "transfer",
+            source_account_id: sourceAccountId,
+            target_account_id: targetAccountId,
+          };
+        }
+      }
+
+      const { error } = await supabase.from("transactions").insert(payload);
+      if (error) throw new Error(error.message);
+
+      // Update local monthly summary immediately
+      setStats((prev) => ({
+        month_income:
+          tab === "income" ? prev.month_income + numericAmount : prev.month_income,
+        month_expense:
+          tab === "expense" ? prev.month_expense + numericAmount : prev.month_expense,
+        month_saving:
+          tab === "saving" ? prev.month_saving + numericAmount : prev.month_saving,
+        total_freespace:
+          tab === "income"
+            ? prev.total_freespace + numericAmount
+            : tab === "saving" || (tab === "expense" && !isExpenseFromSaving)
+              ? prev.total_freespace - numericAmount
+              : prev.total_freespace,
+      }));
+
+      setAmount("");
+      setDescription("");
+      setGoldGrams("");
+      setSuccessMsg(`Tersimpan: ${description.trim()} (${formatIDR(numericAmount)})`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan transaksi.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const tabs: { id: QuickTab; label: string; icon: React.ElementType }[] = [
+    { id: "expense", label: "Keluar", icon: ArrowUpRight },
+    { id: "income", label: "Masuk", icon: ArrowDownLeft },
+    { id: "saving", label: "Nabung", icon: PiggyBank },
+    { id: "move", label: "Pindah", icon: ArrowLeftRight },
+  ];
+
+  return (
+    <div className="max-w-xl mx-auto space-y-4">
+      {/* Compact Monthly Summary: Pendapatan, Pengeluaran, Tabungan */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h1 className="font-display text-lg font-bold text-[var(--text-primary)]">
+            {MONTHS_ID[month - 1]} {year}
+          </h1>
+          <span className="text-xs text-[var(--text-muted)] tabular-nums">
+            Freespace:{" "}
+            <strong className="text-[var(--accent-text)]">
+              {formatIDR(stats.total_freespace)}
+            </strong>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5">
+          <Card>
+            <CardContent className="p-3">
+              <p className="text-[11px] text-[var(--text-muted)]">Pendapatan</p>
+              <p className="font-display text-sm sm:text-base font-bold text-[var(--accent-text)] tabular-nums mt-0.5 truncate">
+                {formatIDR(stats.month_income, true)}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3">
+              <p className="text-[11px] text-[var(--text-muted)]">Pengeluaran</p>
+              <p className="font-display text-sm sm:text-base font-bold text-[var(--expense-text)] tabular-nums mt-0.5 truncate">
+                {formatIDR(stats.month_expense, true)}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3">
+              <p className="text-[11px] text-[var(--text-muted)]">Tabungan</p>
+              <p className="font-display text-sm sm:text-base font-bold text-[var(--saving-text)] tabular-nums mt-0.5 truncate">
+                {formatIDR(stats.month_saving, true)}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Inline Quick Transaction Form */}
+      <Card>
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div
+            role="tablist"
+            aria-label="Jenis transaksi cepat"
+            className="grid grid-cols-4 gap-1 rounded-xl bg-[var(--bg-subtle)] p-1"
+          >
+            {tabs.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setTab(item.id);
+                    applyDefaults(item.id, moveMode);
+                    setSuccessMsg(null);
+                  }}
+                  className={cn(
+                    "flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium transition-colors",
+                    active
+                      ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                      : "text-[var(--text-secondary)]"
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            {tab === "move" ? (
+              <div className="space-y-1">
+                <Label>Jenis Mutasi</Label>
+                <ShadcnSelect
+                  value={moveMode}
+                  onValueChange={(v) => {
+                    const next = v as "transfer_fs" | "transfer_sv" | "reallocate";
+                    setMoveMode(next);
+                    applyDefaults("move", next);
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="transfer_fs">Pindah Wadah Freespace</SelectItem>
+                    <SelectItem value="transfer_sv">Pindah Wadah Tabungan</SelectItem>
+                    <SelectItem value="reallocate">Tukar Alokasi Tabungan</SelectItem>
+                  </SelectContent>
+                </ShadcnSelect>
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="q-amount">Nominal</Label>
+                <CurrencyInput
+                  id="q-amount"
+                  required
+                  placeholder="50.000"
+                  value={amount}
+                  onValueChange={setAmount}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="q-date">Tanggal</Label>
+                <Input
+                  id="q-date"
+                  type="date"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {tab === "expense" ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label>Sumber Dana</Label>
+                    <ShadcnSelect
+                      value={sourceAccountId}
+                      onValueChange={setSourceAccountId}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectLabel>Freespace</SelectLabel>
+                          {freespaceAccounts.map((a) => (
+                            <SelectItem key={a.id} value={a.id}>
+                              {a.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                        <SelectGroup>
+                          <SelectLabel>Tabungan</SelectLabel>
+                          {savingAccounts.map((a) => (
+                            <SelectItem key={a.id} value={a.id}>
+                              [Tabungan] {a.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </ShadcnSelect>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Kategori</Label>
+                    <ShadcnSelect value={categoryId} onValueChange={setCategoryId}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {expenseCategories.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </ShadcnSelect>
+                  </div>
+                </div>
+
+                {isExpenseFromSaving ? (
+                  <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-[var(--saving-fill)]/40 bg-[var(--saving-tint)] p-3">
+                    <div className="space-y-1">
+                      <Label>Alokasi Tabungan</Label>
+                      <ShadcnSelect
+                        value={sourceGoalId}
+                        onValueChange={setSourceGoalId}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {goals.map((g) => (
+                            <SelectItem key={g.id} value={g.id}>
+                              {g.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </ShadcnSelect>
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Status</Label>
+                      <ShadcnSelect
+                        value={usageStatus}
+                        onValueChange={(v) => setUsageStatus(v as SavingUsageStatus)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="habis_pakai">Habis Pakai</SelectItem>
+                          <SelectItem value="pinjam_sementara">Pinjam Sementara</SelectItem>
+                        </SelectContent>
+                      </ShadcnSelect>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+
+            {tab === "income" ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label>Masuk ke Wadah</Label>
+                  <ShadcnSelect
+                    value={targetAccountId}
+                    onValueChange={setTargetAccountId}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {freespaceAccounts.map((a) => (
+                        <SelectItem key={a.id} value={a.id}>
+                          {a.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </ShadcnSelect>
+                </div>
+                <div className="space-y-1">
+                  <Label>Kategori</Label>
+                  <ShadcnSelect value={categoryId} onValueChange={setCategoryId}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {incomeCategories.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </ShadcnSelect>
+                </div>
+              </div>
+            ) : null}
+
+            {tab === "saving" ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="space-y-1">
+                  <Label>Dari Freespace</Label>
+                  <ShadcnSelect
+                    value={sourceAccountId}
+                    onValueChange={setSourceAccountId}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {freespaceAccounts.map((a) => (
+                        <SelectItem key={a.id} value={a.id}>
+                          {a.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </ShadcnSelect>
+                </div>
+                <div className="space-y-1">
+                  <Label>Ke Tabungan</Label>
+                  <ShadcnSelect
+                    value={targetAccountId}
+                    onValueChange={setTargetAccountId}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {savingAccounts.map((a) => (
+                        <SelectItem key={a.id} value={a.id}>
+                          {a.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </ShadcnSelect>
+                </div>
+                <div className="space-y-1">
+                  <Label>Alokasi</Label>
+                  <ShadcnSelect value={targetGoalId} onValueChange={setTargetGoalId}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {goals.map((g) => (
+                        <SelectItem key={g.id} value={g.id}>
+                          {g.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </ShadcnSelect>
+                </div>
+              </div>
+            ) : null}
+
+            {tab === "move" ? (
+              moveMode === "reallocate" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label>Dari Alokasi</Label>
+                    <ShadcnSelect value={sourceGoalId} onValueChange={setSourceGoalId}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {goals.map((g) => (
+                          <SelectItem key={g.id} value={g.id}>
+                            {g.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </ShadcnSelect>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Ke Alokasi</Label>
+                    <ShadcnSelect value={targetGoalId} onValueChange={setTargetGoalId}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {goals.map((g) => (
+                          <SelectItem key={g.id} value={g.id}>
+                            {g.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </ShadcnSelect>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label>Dari Wadah</Label>
+                    <ShadcnSelect
+                      value={sourceAccountId}
+                      onValueChange={setSourceAccountId}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(moveMode === "transfer_fs" ? freespaceAccounts : savingAccounts).map(
+                          (a) => (
+                            <SelectItem key={a.id} value={a.id}>
+                              {a.name}
+                            </SelectItem>
+                          )
+                        )}
+                      </SelectContent>
+                    </ShadcnSelect>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Ke Wadah</Label>
+                    <ShadcnSelect
+                      value={targetAccountId}
+                      onValueChange={setTargetAccountId}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(moveMode === "transfer_fs" ? freespaceAccounts : savingAccounts).map(
+                          (a) => (
+                            <SelectItem key={a.id} value={a.id}>
+                              {a.name}
+                            </SelectItem>
+                          )
+                        )}
+                      </SelectContent>
+                    </ShadcnSelect>
+                  </div>
+                </div>
+              )
+            ) : null}
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div className="sm:col-span-7 space-y-1">
+                <Label htmlFor="q-desc">Deskripsi</Label>
+                <Input
+                  id="q-desc"
+                  required
+                  placeholder="Contoh: Beli galon / makan siang"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
+              <div className="sm:col-span-5 space-y-1">
+                <Label>Pelaku</Label>
+                <ShadcnSelect value={actorValue} onValueChange={setActorValue}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {members.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.display_name} ({FAMILY_ROLE_LABELS[m.family_role] ?? m.family_role})
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="bersama">Bersama</SelectItem>
+                  </SelectContent>
+                </ShadcnSelect>
+              </div>
+            </div>
+
+            {isGoldTransaction ? (
+              <div className="space-y-1">
+                <Label htmlFor="q-gold">Berat Emas (gram)</Label>
+                <Input
+                  id="q-gold"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  placeholder="Contoh: 1"
+                  value={goldGrams}
+                  onChange={(e) => setGoldGrams(e.target.value)}
+                />
+              </div>
+            ) : null}
+
+            {successMsg ? (
+              <div className="rounded-xl border border-[var(--accent-fill)]/40 bg-[var(--accent-tint)] p-3 text-xs text-[var(--accent-text)] font-medium flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{successMsg}</span>
+              </div>
+            ) : null}
+
+            {errorMsg ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3 text-xs text-[var(--danger-text)]"
+              >
+                {errorMsg}
+              </div>
+            ) : null}
+
+            <Button type="submit" size="lg" className="w-full" disabled={saving}>
+              {saving ? "Menyimpan..." : "Simpan Transaksi"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Bottom CTA: Buka Dashboard Lengkap */}
+      <Link href="/" className="block">
+        <Button type="button" variant="outline" size="lg" className="w-full">
+          <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+          Buka Dashboard Lengkap
+        </Button>
+      </Link>
+    </div>
+  );
+}

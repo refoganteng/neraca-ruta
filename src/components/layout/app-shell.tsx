@@ -1,0 +1,346 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  ArrowLeftRight,
+  ChevronRight,
+  LayoutGrid,
+  LogOut,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PiggyBank,
+  Plus,
+  Scale,
+  Settings,
+  SlidersHorizontal,
+  Sun,
+  Wallet,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { cn, FAMILY_ROLE_LABELS } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { useTheme } from "@/components/theme-provider";
+import { CreatorFooter } from "@/components/layout/creator-footer";
+import { InstallPwaButton } from "@/components/pwa/install-pwa-button";
+import type { Household, HouseholdMember } from "@/types/database";
+
+interface AppShellProps {
+  household: Household;
+  currentMember: HouseholdMember | null;
+  userEmail: string;
+  userAvatar: string | null;
+  children: React.ReactNode;
+}
+
+const NAV_ITEMS = [
+  { href: "/", label: "Dashboard", icon: LayoutGrid },
+  { href: "/transaksi", label: "Transaksi", icon: ArrowLeftRight },
+  { href: "/wadah", label: "Wadah & Saldo", icon: Wallet },
+  { href: "/tabungan", label: "Tabungan", icon: PiggyBank },
+  { href: "/budget", label: "Budget", icon: SlidersHorizontal },
+];
+
+export function AppShell({
+  household,
+  currentMember,
+  userEmail,
+  userAvatar,
+  children,
+}: AppShellProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
+  const [collapsed, setCollapsed] = React.useState(false);
+
+  const handleSignOut = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
+  };
+
+  const initials = (currentMember?.display_name || userEmail || "NR")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const currentPageLabel = React.useMemo(() => {
+    if (pathname === "/") return "Dashboard";
+    if (pathname.startsWith("/cepat")) return "Catat Cepat";
+    if (pathname.startsWith("/transaksi")) return "Transaksi";
+    if (pathname.startsWith("/wadah")) return "Wadah & Saldo";
+    if (pathname.startsWith("/tabungan")) return "Tabungan & Target";
+    if (pathname.startsWith("/budget")) return "Budget & Kategori";
+    if (pathname.startsWith("/pengaturan")) return "Pengaturan";
+    return "Dashboard";
+  }, [pathname]);
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col lg:flex-row">
+      {/* Desktop Left Sidebar */}
+      <aside
+        aria-label="Navigasi utama"
+        className={cn(
+          "hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen border-r border-[var(--border-default)] bg-[var(--bg-surface)] transition-[width] duration-200 shrink-0",
+          collapsed ? "w-[74px]" : "w-[236px]"
+        )}
+      >
+        <div className="h-16 px-4 flex items-center gap-2.5 border-b border-[var(--border-default)]">
+          <div className="h-8 w-8 rounded-xl bg-[var(--accent-solid)] text-white flex items-center justify-center shrink-0">
+            <Scale className="h-4 w-4" aria-hidden="true" />
+          </div>
+          {!collapsed ? (
+            <div className="min-w-0">
+              <p className="font-display text-sm font-extrabold tracking-tight text-[var(--text-primary)] truncate">
+                NERUTA
+              </p>
+              <p className="text-[11px] text-[var(--text-muted)] truncate">
+                {household.name}
+              </p>
+            </div>
+          ) : null}
+        </div>
+
+        <nav className="flex-1 p-3 space-y-1">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-[var(--accent-tint)] text-[var(--accent-text)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
+                  collapsed && "justify-center px-0"
+                )}
+                title={collapsed ? item.label : undefined}
+              >
+                <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                {!collapsed ? <span>{item.label}</span> : null}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 border-t border-[var(--border-default)]">
+          <Link
+            href="/pengaturan"
+            className={cn(
+              "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+              pathname.startsWith("/pengaturan")
+                ? "bg-[var(--accent-tint)] text-[var(--accent-text)]"
+                : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
+              collapsed && "justify-center px-0"
+            )}
+            title={collapsed ? "Pengaturan" : undefined}
+          >
+            <Settings className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            {!collapsed ? <span>Pengaturan</span> : null}
+          </Link>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col pb-20 lg:pb-0">
+        <header className="sticky top-0 z-30 h-14 lg:h-16 border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95 backdrop-blur-xs px-4 lg:px-6 flex items-center justify-between gap-3">
+          {/* Left: Mobile = NERUTA | Desktop = Collapse Sidebar Icon + Nama Ruta > Breadcrumb */}
+          <div className="flex items-center gap-2 min-w-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setCollapsed((c) => !c)}
+              aria-label={collapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
+              title={collapsed ? "Perluas menu" : "Ciutkan menu"}
+              className="hidden lg:inline-flex h-9 w-9 shrink-0"
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              )}
+            </Button>
+
+            <nav aria-label="Breadcrumb" className="flex items-center gap-2 min-w-0">
+              <Link
+                href="/"
+                className="flex items-center gap-2 min-w-0 hover:opacity-85 transition-opacity"
+              >
+                <div className="h-7 w-7 rounded-lg bg-[var(--accent-solid)] text-white flex items-center justify-center shrink-0 lg:hidden">
+                  <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                </div>
+                <span className="font-display text-sm font-extrabold tracking-tight text-[var(--text-primary)] truncate lg:hidden">
+                  NERUTA
+                </span>
+                <span className="hidden lg:inline font-display text-sm font-bold tracking-tight text-[var(--text-primary)] truncate">
+                  {household.name}
+                </span>
+              </Link>
+              <ChevronRight
+                className="hidden lg:block h-4 w-4 text-[var(--text-muted)] shrink-0"
+                aria-hidden="true"
+              />
+              <span className="hidden lg:inline text-sm font-medium text-[var(--text-secondary)] truncate">
+                {currentPageLabel}
+              </span>
+            </nav>
+          </div>
+
+          {/* Right: Mobile = Install + Switch Theme + Google Avatar | Desktop = Install + Theme + Name/Role + Avatar + Logout */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <InstallPwaButton />
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheme}
+              aria-label={
+                theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"
+              }
+              title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
+              className="h-9 w-9"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </Button>
+
+            {/* Mobile: Google Avatar links cleanly to Pengaturan */}
+            <Link
+              href="/pengaturan"
+              className="lg:hidden inline-flex items-center justify-center rounded-full"
+              aria-label="Profil dan Pengaturan"
+            >
+              {userAvatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={userAvatar}
+                  alt={currentMember?.display_name || "Profil Google"}
+                  width={32}
+                  height={32}
+                  className="h-8 w-8 rounded-full border border-[var(--border-default)] object-cover shrink-0"
+                />
+              ) : (
+                <div className="h-8 w-8 rounded-full bg-[var(--accent-tint)] text-[var(--accent-text)] text-xs font-bold flex items-center justify-center shrink-0">
+                  {initials}
+                </div>
+              )}
+            </Link>
+
+            {/* Desktop: Name + Role + Google Avatar + Logout */}
+            <div className="hidden lg:flex items-center gap-2.5 pl-2 border-l border-[var(--border-default)]">
+              <div className="flex flex-col items-end leading-tight">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                  {currentMember?.display_name || userEmail}
+                </span>
+                {currentMember ? (
+                  <span className="text-[11px] text-[var(--text-muted)]">
+                    {FAMILY_ROLE_LABELS[currentMember.family_role] ??
+                      currentMember.family_role}
+                  </span>
+                ) : null}
+              </div>
+
+              {userAvatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={userAvatar}
+                  alt={currentMember?.display_name || "Profil Google"}
+                  width={32}
+                  height={32}
+                  className="h-8 w-8 rounded-full border border-[var(--border-default)] object-cover shrink-0"
+                />
+              ) : (
+                <div className="h-8 w-8 rounded-full bg-[var(--accent-tint)] text-[var(--accent-text)] text-xs font-bold flex items-center justify-center shrink-0">
+                  {initials}
+                </div>
+              )}
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={handleSignOut}
+                aria-label="Keluar akun"
+                title="Keluar"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 lg:p-6 max-w-[1400px] w-full mx-auto">
+          {children}
+        </main>
+
+        {/* Pinned / Sticky Creator Footer (Desktop only) */}
+        <footer className="sticky bottom-0 z-20 hidden lg:block border-t border-[var(--border-default)] bg-[var(--bg-surface)]/95 backdrop-blur-xs px-6 py-2.5">
+          <CreatorFooter />
+        </footer>
+      </div>
+
+      {/* Mobile Bottom Navigation */}
+      <nav
+        aria-label="Navigasi mobile"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1.5 grid grid-cols-5 items-center"
+      >
+        {NAV_ITEMS.slice(0, 2).map((item) => {
+          const Icon = item.icon;
+          const active =
+            item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-xl text-[11px] font-medium",
+                active ? "text-[var(--accent-text)]" : "text-[var(--text-muted)]"
+              )}
+            >
+              <Icon className="h-5 w-5" aria-hidden="true" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+
+        <Link
+          href="/transaksi?catat=1"
+          aria-label="Catat transaksi baru"
+          className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-solid)] text-white shadow-sm"
+        >
+          <Plus className="h-6 w-6" aria-hidden="true" />
+        </Link>
+
+        {NAV_ITEMS.slice(2, 4).map((item) => {
+          const Icon = item.icon;
+          const active = pathname.startsWith(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-xl text-[11px] font-medium",
+                active ? "text-[var(--accent-text)]" : "text-[var(--text-muted)]"
+              )}
+            >
+              <Icon className="h-5 w-5" aria-hidden="true" />
+              <span>{item.label.split(" ")[0]}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

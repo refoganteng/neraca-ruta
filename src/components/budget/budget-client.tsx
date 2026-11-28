@@ -1,0 +1,332 @@
+"use client";
+
+import * as React from "react";
+import { Plus, Save } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { cn, formatIDR, MONTHS_ID } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge, Input, Label } from "@/components/ui/primitives";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import {
+  ShadcnSelect,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Modal } from "@/components/ui/modal";
+import type { CategoryItem, CategoryType } from "@/types/database";
+
+interface BudgetClientProps {
+  householdId: string;
+  initialCategories: CategoryItem[];
+  initialYear: number;
+  initialMonth: number;
+}
+
+export function BudgetClient({
+  householdId,
+  initialCategories,
+  initialYear,
+  initialMonth,
+}: BudgetClientProps) {
+  const [year, setYear] = React.useState(initialYear);
+  const [month, setMonth] = React.useState(initialMonth);
+  const [categories, setCategories] = React.useState<CategoryItem[]>(initialCategories);
+  const [draftBudgets, setDraftBudgets] = React.useState<Record<string, string>>({});
+  const [addOpen, setAddOpen] = React.useState(false);
+
+  const [newName, setNewName] = React.useState("");
+  const [newType, setNewType] = React.useState<CategoryType>("expense");
+  const [newBudget, setNewBudget] = React.useState("0");
+  const [savingId, setSavingId] = React.useState<string | null>(null);
+
+  const reload = async (y = year, m = month) => {
+    const supabase = createClient();
+    const { data } = await supabase.rpc("get_category_budget_summary", {
+      p_household_id: householdId,
+      p_year: y,
+      p_month: m,
+    });
+    if (data) setCategories(data as CategoryItem[]);
+  };
+
+  const handleSaveBudget = async (cat: CategoryItem) => {
+    const raw = draftBudgets[cat.id];
+    if (raw === undefined) return;
+    const val = Math.max(0, parseInt(raw || "0", 10) || 0);
+    setSavingId(cat.id);
+    const supabase = createClient();
+    await supabase
+      .from("categories")
+      .update({ monthly_budget: val })
+      .eq("id", cat.id);
+    setSavingId(null);
+    setDraftBudgets((prev) => {
+      const next = { ...prev };
+      delete next[cat.id];
+      return next;
+    });
+    reload();
+  };
+
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    setSavingId("new");
+    const supabase = createClient();
+    await supabase.from("categories").insert({
+      household_id: householdId,
+      name: newName.trim(),
+      type: newType,
+      monthly_budget:
+        newType === "expense" ? Math.max(0, parseInt(newBudget || "0", 10) || 0) : 0,
+    });
+    setSavingId(null);
+    setNewName("");
+    setNewBudget("0");
+    setAddOpen(false);
+    reload();
+  };
+
+  const expenseCats = categories.filter((c) => c.type === "expense");
+  const incomeCats = categories.filter((c) => c.type === "income");
+  const totalBudget = expenseCats.reduce((s, c) => s + c.monthly_budget, 0);
+  const totalSpent = expenseCats.reduce((s, c) => s + (c.spent ?? 0), 0);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            Budget & Kategori
+          </h1>
+          <p className="text-xs text-[var(--text-muted)]">
+            Atur batas pengeluaran bulanan per kategori untuk {MONTHS_ID[month - 1]} {year}.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <ShadcnSelect
+            value={String(month)}
+            onValueChange={(v) => {
+              const m = Number(v);
+              setMonth(m);
+              reload(year, m);
+            }}
+          >
+            <SelectTrigger aria-label="Pilih bulan budget" className="w-[128px] h-9 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MONTHS_ID.map((mName, idx) => (
+                <SelectItem key={mName} value={String(idx + 1)}>
+                  {mName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </ShadcnSelect>
+          <ShadcnSelect
+            value={String(year)}
+            onValueChange={(v) => {
+              const y = Number(v);
+              setYear(y);
+              reload(y, month);
+            }}
+          >
+            <SelectTrigger aria-label="Pilih tahun budget" className="w-[90px] h-9 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[2024, 2025, 2026, 2027].map((y) => (
+                <SelectItem key={y} value={String(y)}>
+                  {y}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </ShadcnSelect>
+          <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Tambah Kategori
+          </Button>
+        </div>
+      </div>
+
+      {/* Compact Expense Budget Table */}
+      <Card>
+        <CardHeader className="py-3.5 px-4 sm:px-5 flex-row items-center justify-between gap-2 space-y-0 border-b border-[var(--border-default)]">
+          <div>
+            <CardTitle>Kategori Pengeluaran ({expenseCats.length})</CardTitle>
+            <CardDescription>
+              Terpakai {formatIDR(totalSpent)} dari budget {formatIDR(totalBudget)}
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="divide-y divide-[var(--border-default)]">
+            {expenseCats.map((cat) => {
+              const spent = cat.spent ?? 0;
+              const budget = cat.monthly_budget;
+              const remaining = budget - spent;
+              const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+              const isOver = budget > 0 && spent > budget;
+              const editedVal = draftBudgets[cat.id];
+              const isDirty = editedVal !== undefined && Number(editedVal) !== budget;
+
+              return (
+                <div
+                  key={cat.id}
+                  className="px-4 sm:px-5 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5 hover:bg-[var(--bg-subtle)]/35 transition-colors"
+                >
+                  <div className="min-w-0 flex-1 grid grid-cols-1 md:grid-cols-12 gap-2 md:items-center">
+                    <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+                      <span className="font-medium text-xs sm:text-sm text-[var(--text-primary)] truncate">
+                        {cat.name}
+                      </span>
+                      {isOver ? (
+                        <Badge variant="danger" className="text-[10px] shrink-0">
+                          Over
+                        </Badge>
+                      ) : null}
+                    </div>
+
+                    <div className="md:col-span-5 space-y-1">
+                      <div className="h-1.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+                        <div
+                          className={cn(
+                            "h-full rounded-full",
+                            isOver
+                              ? "bg-[var(--danger-fill)]"
+                              : pct >= 80
+                                ? "bg-[var(--saving-fill)]"
+                                : "bg-[var(--accent-fill)]"
+                          )}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] tabular-nums">
+                        <span>Terpakai {formatIDR(spent)}</span>
+                        <span className={cn(isOver && "text-[var(--danger-text)] font-medium")}>
+                          {budget > 0
+                            ? isOver
+                              ? `Over ${formatIDR(Math.abs(remaining))}`
+                              : `Sisa ${formatIDR(remaining)}`
+                            : "Non-rutin"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="md:col-span-3 flex items-center justify-end gap-1.5">
+                      <CurrencyInput
+                        aria-label={`Budget bulanan ${cat.name}`}
+                        value={editedVal ?? String(budget)}
+                        onValueChange={(val) =>
+                          setDraftBudgets((prev) => ({
+                            ...prev,
+                            [cat.id]: val,
+                          }))
+                        }
+                        className="h-8 w-full md:w-36 text-xs"
+                      />
+                      {isDirty ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={savingId === cat.id}
+                          onClick={() => handleSaveBudget(cat)}
+                          className="h-8 px-2.5 shrink-0"
+                        >
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Compact Income Categories */}
+      <Card>
+        <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-[var(--border-default)]">
+          <CardTitle>Kategori Pendapatan ({incomeCats.length})</CardTitle>
+          <CardDescription>
+            Realisasi pemasukan {MONTHS_ID[month - 1]} {year}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          {incomeCats.map((cat) => (
+            <div
+              key={cat.id}
+              className="rounded-xl border border-[var(--border-default)] px-3 py-2 flex items-center justify-between gap-2"
+            >
+              <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+                {cat.name}
+              </span>
+              <span className="text-xs font-semibold text-[var(--accent-text)] tabular-nums shrink-0">
+                {formatIDR(cat.spent ?? 0)}
+              </span>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Modal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Tambah Kategori"
+      >
+        <form onSubmit={handleAddCategory} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="cat-name">Nama Kategori</Label>
+            <Input
+              id="cat-name"
+              required
+              placeholder="Contoh: Olahraga / Bonus Proyek"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Jenis</Label>
+              <ShadcnSelect
+                value={newType}
+                onValueChange={(v) => setNewType(v as CategoryType)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="expense">Pengeluaran</SelectItem>
+                  <SelectItem value="income">Pendapatan</SelectItem>
+                </SelectContent>
+              </ShadcnSelect>
+            </div>
+            {newType === "expense" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="cat-budget">Budget Bulanan</Label>
+                <CurrencyInput
+                  id="cat-budget"
+                  value={newBudget}
+                  onValueChange={setNewBudget}
+                />
+              </div>
+            ) : null}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
+              Batal
+            </Button>
+            <Button type="submit" disabled={savingId === "new"}>
+              Simpan Kategori
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

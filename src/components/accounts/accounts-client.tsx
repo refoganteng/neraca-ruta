@@ -1,0 +1,419 @@
+"use client";
+
+import * as React from "react";
+import { CheckCircle2, Plus, Scale, Wallet } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { formatGrams, formatIDR } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge, Input, Label } from "@/components/ui/primitives";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import {
+  ShadcnSelect,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Modal } from "@/components/ui/modal";
+import type {
+  AccountType,
+  AccountWithBalance,
+  GoalWithBalance,
+  HouseholdMember,
+  InstitutionType,
+} from "@/types/database";
+
+interface AccountsClientProps {
+  householdId: string;
+  currentMember: HouseholdMember | null;
+  initialAccounts: AccountWithBalance[];
+  goals: GoalWithBalance[];
+  balancerCategoryId: string | null;
+  goldGramsByAccount?: Record<string, number>;
+}
+
+export function AccountsClient({
+  householdId,
+  currentMember,
+  initialAccounts,
+  goals,
+  balancerCategoryId,
+  goldGramsByAccount = {},
+}: AccountsClientProps) {
+  const [accounts, setAccounts] = React.useState<AccountWithBalance[]>(initialAccounts);
+  const [realInputs, setRealInputs] = React.useState<Record<string, string>>({});
+  const [addOpen, setAddOpen] = React.useState(false);
+
+  const [newName, setNewName] = React.useState("");
+  const [newType, setNewType] = React.useState<AccountType>("freespace");
+  const [newInst, setNewInst] = React.useState<InstitutionType>("bank");
+  const [saving, setSaving] = React.useState(false);
+  const [feedback, setFeedback] = React.useState<string | null>(null);
+
+  const reloadAccounts = async () => {
+    const supabase = createClient();
+    const { data } = await supabase.rpc("get_account_balances", {
+      p_household_id: householdId,
+    });
+    if (data) setAccounts(data as AccountWithBalance[]);
+  };
+
+  const handleAddAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    setSaving(true);
+    const supabase = createClient();
+    const { error } = await supabase.from("accounts").insert({
+      household_id: householdId,
+      name: newName.trim(),
+      type: newType,
+      institution_type: newInst,
+      color: newType === "freespace" ? "#3F6212" : "#A16207",
+    });
+    setSaving(false);
+    if (!error) {
+      setNewName("");
+      setAddOpen(false);
+      reloadAccounts();
+    }
+  };
+
+  const handleBalanceAccount = async (acc: AccountWithBalance) => {
+    const raw = realInputs[acc.id];
+    if (raw === undefined || raw === "") return;
+    const realBalance = parseInt(raw.replace(/[^\d-]/g, ""), 10);
+    if (Number.isNaN(realBalance)) return;
+
+    const diff = acc.balance - realBalance;
+    setSaving(true);
+    setFeedback(null);
+
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const today = new Date().toISOString().slice(0, 10);
+
+      let balancerTxId: string | null = null;
+
+      if (diff !== 0) {
+        if (acc.type === "freespace" && diff > 0) {
+          const { data: tx } = await supabase
+            .from("transactions")
+            .insert({
+              household_id: householdId,
+              date: today,
+              type: "expense",
+              amount: diff,
+              category_id: balancerCategoryId,
+              source_account_id: acc.id,
+              actor_member_id: currentMember?.id ?? null,
+              actor: currentMember?.display_name ?? "Bersama",
+              created_by: user?.id ?? null,
+              description: `Monthly Balancer (${acc.name})`,
+              notes: `Rekonsiliasi saldo buku ${formatIDR(acc.balance)} -> real ${formatIDR(realBalance)}`,
+            })
+            .select("id")
+            .single();
+          balancerTxId = tx?.id ?? null;
+        } else if (acc.type === "saving" && diff < 0) {
+          const { data: tx } = await supabase
+            .from("transactions")
+            .insert({
+              household_id: householdId,
+              date: today,
+              type: "investment_return",
+              amount: Math.abs(diff),
+              target_account_id: acc.id,
+              target_goal_id: goals[0]?.id ?? null,
+              actor_member_id: currentMember?.id ?? null,
+              actor: currentMember?.display_name ?? "Bersama",
+              created_by: user?.id ?? null,
+              description: `Penyesuaian Imbal Hasil (${acc.name})`,
+              notes: `Rekonsiliasi nilai investasi/emas real ${formatIDR(realBalance)}`,
+            })
+            .select("id")
+            .single();
+          balancerTxId = tx?.id ?? null;
+        } else {
+          const { data: tx } = await supabase
+            .from("transactions")
+            .insert({
+              household_id: householdId,
+              date: today,
+              type: "balance_adjustment",
+              amount: Math.abs(diff),
+              source_account_id: diff > 0 ? acc.id : null,
+              target_account_id: diff < 0 ? acc.id : null,
+              actor_member_id: currentMember?.id ?? null,
+              actor: currentMember?.display_name ?? "Bersama",
+              created_by: user?.id ?? null,
+              description: `Penyesuaian Saldo (${acc.name})`,
+              notes: `Rekonsiliasi buku ${formatIDR(acc.balance)} -> real ${formatIDR(realBalance)}`,
+            })
+            .select("id")
+            .single();
+          balancerTxId = tx?.id ?? null;
+        }
+      }
+
+      await supabase.from("reconciliations").insert({
+        household_id: householdId,
+        account_id: acc.id,
+        book_balance: acc.balance,
+        real_balance: realBalance,
+        difference: diff,
+        balancer_transaction_id: balancerTxId,
+      });
+
+      setRealInputs((prev) => ({ ...prev, [acc.id]: "" }));
+      setFeedback(`Wadah "${acc.name}" berhasil direkonsiliasi ke ${formatIDR(realBalance)}.`);
+      await reloadAccounts();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const freespaceAccs = accounts.filter((a) => a.type === "freespace");
+  const savingAccs = accounts.filter((a) => a.type === "saving");
+  const totalFS = freespaceAccs.reduce((s, a) => s + a.balance, 0);
+  const totalSV = savingAccs.reduce((s, a) => s + a.balance, 0);
+
+  const renderCompactGroup = (
+    title: string,
+    desc: string,
+    list: AccountWithBalance[],
+    subtotal: number
+  ) => (
+    <Card>
+      <CardHeader className="py-3.5 px-4 sm:px-5 flex-row items-center justify-between gap-2 space-y-0 border-b border-[var(--border-default)]">
+        <div className="min-w-0">
+          <CardTitle>{title}</CardTitle>
+          <CardDescription className="truncate">{desc}</CardDescription>
+        </div>
+        <span className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)] tabular-nums shrink-0">
+          {formatIDR(subtotal)}
+        </span>
+      </CardHeader>
+      <CardContent className="p-0">
+        {list.length === 0 ? (
+          <p className="text-xs text-[var(--text-muted)] p-5 text-center">
+            Belum ada wadah di kategori ini.
+          </p>
+        ) : (
+          <div className="divide-y divide-[var(--border-default)]">
+            {list.map((acc) => {
+              const rawReal = realInputs[acc.id] ?? "";
+              const parsedReal = rawReal !== "" ? parseInt(rawReal, 10) : null;
+              const diff =
+                parsedReal !== null && !Number.isNaN(parsedReal)
+                  ? acc.balance - parsedReal
+                  : null;
+              return (
+                <div
+                  key={acc.id}
+                  className="px-4 sm:px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5 hover:bg-[var(--bg-subtle)]/35 transition-colors"
+                >
+                  <div className="flex items-center justify-between md:justify-start gap-3 min-w-0 flex-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Wallet
+                        className="h-4 w-4 text-[var(--accent-text)] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium text-sm text-[var(--text-primary)] truncate">
+                        {acc.name}
+                      </span>
+                      <Badge
+                        variant={acc.type === "freespace" ? "income" : "saving"}
+                        className="hidden sm:inline-flex"
+                      >
+                        {acc.institution_type}
+                      </Badge>
+                      {acc.institution_type === "gold" &&
+                      (goldGramsByAccount[acc.id] ?? 0) > 0 ? (
+                        <Badge variant="saving" className="tabular-nums font-semibold">
+                          {formatGrams(goldGramsByAccount[acc.id])}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <span className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)] tabular-nums shrink-0 md:ml-auto md:pr-4">
+                      {formatIDR(acc.balance)}
+                    </span>
+                  </div>
+
+                  {/* Compact inline reconciliation */}
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                    {diff !== null ? (
+                      <span className="text-xs whitespace-nowrap">
+                        {diff === 0 ? (
+                          <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-text)]">
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> BALANCE
+                          </span>
+                        ) : (
+                          <span className="font-semibold text-[var(--expense-text)] tabular-nums">
+                            {formatIDR(diff)}
+                          </span>
+                        )}
+                      </span>
+                    ) : null}
+                    <CurrencyInput
+                      aria-label={`Saldo real ${acc.name}`}
+                      placeholder="Cek saldo real"
+                      value={rawReal}
+                      onValueChange={(val) =>
+                        setRealInputs((prev) => ({ ...prev, [acc.id]: val }))
+                      }
+                      className="h-9 w-full sm:w-40 text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={saving || rawReal === ""}
+                      onClick={() => handleBalanceAccount(acc)}
+                      className="shrink-0"
+                    >
+                      <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                      {diff === 0 ? "Catat" : "Balance"}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            Wadah & Rekonsiliasi Saldo
+          </h1>
+          <p className="text-xs text-[var(--text-muted)]">
+            Pantau posisi uang per rekening/dompet dan cocokkan saldo buku dengan saldo asli.
+          </p>
+        </div>
+        <Button type="button" onClick={() => setAddOpen(true)}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Tambah Wadah
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Card>
+          <CardContent className="p-3.5 flex items-center justify-between sm:block">
+            <p className="text-xs text-[var(--text-muted)]">Total Freespace</p>
+            <p className="font-display text-lg sm:text-xl font-bold text-[var(--accent-text)] tabular-nums sm:mt-0.5">
+              {formatIDR(totalFS)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3.5 flex items-center justify-between sm:block">
+            <p className="text-xs text-[var(--text-muted)]">Total Tabungan</p>
+            <p className="font-display text-lg sm:text-xl font-bold text-[var(--saving-text)] tabular-nums sm:mt-0.5">
+              {formatIDR(totalSV)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3.5 flex items-center justify-between sm:block">
+            <p className="text-xs text-[var(--text-muted)]">Total Kekayaan Bersih</p>
+            <p className="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)] tabular-nums sm:mt-0.5">
+              {formatIDR(totalFS + totalSV)}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {feedback ? (
+        <div className="rounded-xl border border-[var(--accent-fill)]/40 bg-[var(--accent-tint)] p-3 text-xs text-[var(--accent-text)] font-medium">
+          {feedback}
+        </div>
+      ) : null}
+
+      {renderCompactGroup(
+        "Wadah Freespace (Belanja)",
+        "Uang siap pakai harian.",
+        freespaceAccs,
+        totalFS
+      )}
+
+      {renderCompactGroup(
+        "Wadah Tabungan & Investasi",
+        "Rekening tabungan, reksa dana, dan emas.",
+        savingAccs,
+        totalSV
+      )}
+
+      <Modal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Tambah Wadah Uang"
+        description="Buat wadah baru untuk Freespace belanja atau Tabungan/Investasi."
+      >
+        <form onSubmit={handleAddAccount} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="new-acc-name">Nama Wadah</Label>
+            <Input
+              id="new-acc-name"
+              required
+              placeholder="Contoh: SeaBank / GoPay / Bibit"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Kelompok</Label>
+              <ShadcnSelect
+                value={newType}
+                onValueChange={(v) => setNewType(v as AccountType)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="freespace">Freespace (Belanja)</SelectItem>
+                  <SelectItem value="saving">Tabungan</SelectItem>
+                </SelectContent>
+              </ShadcnSelect>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Tipe Instrumen</Label>
+              <ShadcnSelect
+                value={newInst}
+                onValueChange={(v) => setNewInst(v as InstitutionType)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="bank">Bank</SelectItem>
+                  <SelectItem value="cash">Tunai / Dompet</SelectItem>
+                  <SelectItem value="ewallet">E-Wallet</SelectItem>
+                  <SelectItem value="investment">Investasi / Reksa Dana</SelectItem>
+                  <SelectItem value="gold">Emas</SelectItem>
+                </SelectContent>
+              </ShadcnSelect>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
+              Batal
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? "Menyimpan..." : "Simpan Wadah"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

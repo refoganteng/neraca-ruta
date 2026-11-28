@@ -1,0 +1,823 @@
+"use client";
+
+import * as React from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { cn, formatDateID, formatIDR, TX_TYPE_LABELS } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge, Input, Skeleton } from "@/components/ui/primitives";
+import {
+  ShadcnSelect,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { QuickAddModal } from "@/components/transactions/quick-add-modal";
+import type {
+  AccountWithBalance,
+  CategoryItem,
+  GoalWithBalance,
+  HouseholdMember,
+  TransactionRow,
+} from "@/types/database";
+
+const PAGE_SIZES = [10, 20, 50, 100] as const;
+
+type CategoryTab = "all" | "income" | "expense" | "saving" | "move";
+type RangeChip = "1m" | "3m" | "1y" | "all";
+
+function computeRangeStart(chip: RangeChip): string | null {
+  if (chip === "all") return null;
+  const d = new Date();
+  if (chip === "1m") d.setMonth(d.getMonth() - 1);
+  else if (chip === "3m") d.setMonth(d.getMonth() - 3);
+  else if (chip === "1y") d.setFullYear(d.getFullYear() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+interface TransactionsClientProps {
+  householdId: string;
+  currentMember: HouseholdMember | null;
+  members: HouseholdMember[];
+  accounts: AccountWithBalance[];
+  goals: GoalWithBalance[];
+  categories: CategoryItem[];
+  openAddInitially?: boolean;
+}
+
+export function TransactionsClient({
+  householdId,
+  currentMember,
+  members,
+  accounts,
+  goals,
+  categories,
+  openAddInitially = false,
+}: TransactionsClientProps) {
+  const [rows, setRows] = React.useState<TransactionRow[]>([]);
+  const [totalCount, setTotalCount] = React.useState(0);
+  const [page, setPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState<number>(20);
+
+  const [activeTab, setActiveTab] = React.useState<CategoryTab>("all");
+  const [rangeChip, setRangeChip] = React.useState<RangeChip>("1m");
+
+  const [search, setSearch] = React.useState("");
+  const [debouncedSearch, setDebouncedSearch] = React.useState("");
+  const [accountFilter, setAccountFilter] = React.useState("all");
+  const [categoryFilter, setCategoryFilter] = React.useState("all");
+  const [goalFilter, setGoalFilter] = React.useState("all");
+  const [actorFilter, setActorFilter] = React.useState("all");
+  const [startDate, setStartDate] = React.useState("");
+  const [endDate, setEndDate] = React.useState("");
+
+  const [loading, setLoading] = React.useState(true);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [quickOpen, setQuickOpen] = React.useState(openAddInitially);
+  const [reloadTick, setReloadTick] = React.useState(0);
+
+  React.useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const supabase = createClient();
+        const from = (page - 1) * pageSize;
+        const to = from + pageSize - 1;
+
+        let query = supabase
+          .from("transactions")
+          .select(
+            `id, date, type, amount, description, notes, actor, saving_usage_status,
+             category:categories(name),
+             source_account:accounts!transactions_source_account_id_fkey(name),
+             target_account:accounts!transactions_target_account_id_fkey(name),
+             source_goal:saving_goals!transactions_source_goal_id_fkey(name),
+             target_goal:saving_goals!transactions_target_goal_id_fkey(name),
+             actor_member:household_members(display_name, family_role)`,
+            { count: "exact" }
+          )
+          .eq("household_id", householdId)
+          .order("date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .range(from, to);
+
+        if (activeTab === "income") {
+          query = query.eq("type", "income");
+        } else if (activeTab === "expense") {
+          query = query.in("type", ["expense", "expense_from_saving"]);
+        } else if (activeTab === "saving") {
+          query = query.in("type", ["saving_deposit", "reallocate", "investment_return"]);
+        } else if (activeTab === "move") {
+          query = query.in("type", ["transfer", "opening_balance", "balance_adjustment"]);
+        }
+
+        if (accountFilter !== "all") {
+          query = query.or(
+            `source_account_id.eq.${accountFilter},target_account_id.eq.${accountFilter}`
+          );
+        }
+        if (categoryFilter !== "all") {
+          query = query.eq("category_id", categoryFilter);
+        }
+        if (goalFilter !== "all") {
+          query = query.or(
+            `source_goal_id.eq.${goalFilter},target_goal_id.eq.${goalFilter}`
+          );
+        }
+        if (actorFilter !== "all") {
+          if (actorFilter === "bersama") {
+            query = query.eq("actor", "Bersama");
+          } else {
+            query = query.eq("actor_member_id", actorFilter);
+          }
+        }
+
+        const effectiveStart =
+          startDate ||
+          (debouncedSearch && rangeChip === "1m" && !endDate
+            ? null
+            : computeRangeStart(rangeChip));
+
+        if (effectiveStart) {
+          query = query.gte("date", effectiveStart);
+        }
+        if (endDate) {
+          query = query.lte("date", endDate);
+        }
+        if (debouncedSearch) {
+          query = query.ilike("description", `%${debouncedSearch}%`);
+        }
+
+        const { data, count, error } = await query;
+        if (cancelled) return;
+        if (error) throw new Error(error.message);
+
+        setRows((data ?? []) as unknown as TransactionRow[]);
+        setTotalCount(count ?? 0);
+        setErrorMsg(null);
+      } catch (err) {
+        if (!cancelled) {
+          setErrorMsg(
+            err instanceof Error ? err.message : "Gagal memuat riwayat transaksi."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    householdId,
+    page,
+    pageSize,
+    activeTab,
+    rangeChip,
+    accountFilter,
+    categoryFilter,
+    goalFilter,
+    actorFilter,
+    startDate,
+    endDate,
+    debouncedSearch,
+    reloadTick,
+  ]);
+
+  const triggerReload = () => {
+    setLoading(true);
+    setReloadTick((t) => t + 1);
+  };
+
+  const handleDelete = async (id: string, desc: string) => {
+    if (
+      !window.confirm(
+        `Hapus transaksi "${desc}"? Saldo akan otomatis dihitung ulang.`
+      )
+    ) {
+      return;
+    }
+    const supabase = createClient();
+    const { error } = await supabase.from("transactions").delete().eq("id", id);
+    if (error) {
+      setErrorMsg(error.message);
+      return;
+    }
+    triggerReload();
+  };
+
+  const handleExportCSV = () => {
+    const headers = [
+      "Tanggal",
+      "Jenis",
+      "Deskripsi",
+      "Kategori",
+      "Dari Wadah",
+      "Ke Wadah",
+      "Alokasi",
+      "Pelaku",
+      "Nominal",
+    ];
+    const csvRows = [
+      headers.join(","),
+      ...rows.map((r) =>
+        [
+          r.date,
+          TX_TYPE_LABELS[r.type] ?? r.type,
+          `"${(r.description || "").replace(/"/g, '""')}"`,
+          `"${r.category?.name ?? ""}"`,
+          `"${r.source_account?.name ?? ""}"`,
+          `"${r.target_account?.name ?? ""}"`,
+          `"${r.target_goal?.name ?? r.source_goal?.name ?? ""}"`,
+          `"${r.actor_member?.display_name ?? r.actor ?? "Bersama"}"`,
+          r.amount,
+        ].join(",")
+      ),
+    ];
+    const blob = new Blob([csvRows.join("\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `transaksi-halaman-${page}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const startIdx = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
+  const endIdx = Math.min(totalCount, page * pageSize);
+
+  const tabs: { id: CategoryTab; label: string }[] = [
+    { id: "all", label: "Semua" },
+    { id: "income", label: "Pendapatan" },
+    { id: "expense", label: "Pengeluaran" },
+    { id: "saving", label: "Tabungan" },
+    { id: "move", label: "Pindah / Lainnya" },
+  ];
+
+  const chips: { id: RangeChip; label: string }[] = [
+    { id: "1m", label: "1 Bulan Terakhir" },
+    { id: "3m", label: "3 Bulan" },
+    { id: "1y", label: "1 Tahun" },
+    { id: "all", label: "Semua" },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            Riwayat Transaksi
+          </h1>
+          <p className="text-xs text-[var(--text-muted)]">
+            Pantau dan kelola catatan pendapatan, pengeluaran, dan tabungan rumah tangga.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportCSV}
+            disabled={rows.length === 0}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Ekspor CSV
+          </Button>
+          <Button type="button" onClick={() => setQuickOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Catat Transaksi
+          </Button>
+        </div>
+      </div>
+
+      {/* Category Tabs + Quick Date Range Chips */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Filter kategori transaksi"
+          className="inline-flex flex-wrap gap-1 rounded-xl bg-[var(--bg-subtle)] p-1"
+        >
+          {tabs.map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setActiveTab(t.id);
+                  setCategoryFilter("all");
+                  setGoalFilter("all");
+                  setPage(1);
+                }}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                  active
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {chips.map((c) => {
+            const active = rangeChip === c.id && !startDate && !endDate;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => {
+                  setRangeChip(c.id);
+                  setStartDate("");
+                  setEndDate("");
+                  setPage(1);
+                }}
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                  active
+                    ? "border-[var(--accent-solid)] bg-[var(--accent-tint)] text-[var(--accent-text)]"
+                    : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                )}
+              >
+                {c.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Filters Card */}
+      <Card>
+        <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
+          <div className="relative lg:col-span-2">
+            <Search
+              className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <Input
+              aria-label="Cari deskripsi transaksi"
+              placeholder="Cari deskripsi..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+
+          <Input
+            type="date"
+            aria-label="Dari tanggal"
+            value={startDate}
+            onChange={(e) => {
+              setStartDate(e.target.value);
+              setPage(1);
+            }}
+          />
+          <Input
+            type="date"
+            aria-label="Sampai tanggal"
+            value={endDate}
+            onChange={(e) => {
+              setEndDate(e.target.value);
+              setPage(1);
+            }}
+          />
+
+          {/* Conditional Filter: Alokasi on Tabungan tab, Kategori on other tabs */}
+          {activeTab === "saving" ? (
+            <ShadcnSelect
+              value={goalFilter}
+              onValueChange={(v) => {
+                setGoalFilter(v);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger aria-label="Filter alokasi tabungan">
+                <SelectValue placeholder="Semua Alokasi" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Semua Alokasi</SelectItem>
+                {goals.map((g) => (
+                  <SelectItem key={g.id} value={g.id}>
+                    {g.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </ShadcnSelect>
+          ) : (
+            <ShadcnSelect
+              value={categoryFilter}
+              onValueChange={(v) => {
+                setCategoryFilter(v);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger aria-label="Filter kategori">
+                <SelectValue placeholder="Semua Kategori" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Semua Kategori</SelectItem>
+                {activeTab === "income" ? (
+                  categories
+                    .filter((c) => c.type === "income")
+                    .map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))
+                ) : activeTab === "expense" ? (
+                  categories
+                    .filter((c) => c.type === "expense")
+                    .map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))
+                ) : (
+                  <>
+                    <SelectGroup>
+                      <SelectLabel>Pengeluaran</SelectLabel>
+                      {categories
+                        .filter((c) => c.type === "expense")
+                        .map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                    </SelectGroup>
+                    <SelectGroup>
+                      <SelectLabel>Pendapatan</SelectLabel>
+                      {categories
+                        .filter((c) => c.type === "income")
+                        .map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                    </SelectGroup>
+                  </>
+                )}
+              </SelectContent>
+            </ShadcnSelect>
+          )}
+
+          <ShadcnSelect
+            value={accountFilter}
+            onValueChange={(v) => {
+              setAccountFilter(v);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger aria-label="Filter wadah">
+              <SelectValue placeholder="Semua Wadah" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua Wadah</SelectItem>
+              {accounts.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  {a.name} ({a.type === "freespace" ? "Freespace" : "Tabungan"})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </ShadcnSelect>
+
+          <ShadcnSelect
+            value={actorFilter}
+            onValueChange={(v) => {
+              setActorFilter(v);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger aria-label="Filter pelaku transaksi">
+              <SelectValue placeholder="Semua Pelaku" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua Pelaku</SelectItem>
+              {members.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.display_name}
+                </SelectItem>
+              ))}
+              <SelectItem value="bersama">Bersama</SelectItem>
+            </SelectContent>
+          </ShadcnSelect>
+        </CardContent>
+      </Card>
+
+      {errorMsg ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-4 flex items-center justify-between text-xs text-[var(--danger-text)]"
+        >
+          <span>{errorMsg}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={triggerReload}
+          >
+            Coba Lagi
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Data Table (Desktop) & Cards (Mobile) */}
+      <Card>
+        <CardContent className="p-0">
+          {loading ? (
+            <div className="p-5 space-y-3">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="p-10 text-center space-y-3">
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                Tidak ada transaksi yang cocok
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                Ubah rentang waktu, filter pencarian, atau catat transaksi baru.
+              </p>
+              <Button type="button" size="sm" onClick={() => setQuickOpen(true)}>
+                Catat Transaksi
+              </Button>
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)]/50 text-xs font-medium text-[var(--text-secondary)]">
+                      <th className="py-3 px-4">Tanggal</th>
+                      <th className="py-3 px-4">Deskripsi</th>
+                      <th className="py-3 px-4">Jenis & Kategori</th>
+                      <th className="py-3 px-4">Wadah / Alokasi</th>
+                      <th className="py-3 px-4">Pelaku</th>
+                      <th className="py-3 px-4 text-right">Nominal</th>
+                      <th className="py-3 px-4 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-default)] text-sm">
+                    {rows.map((r) => {
+                      const isPositive =
+                        r.type === "income" ||
+                        r.type === "opening_balance" ||
+                        r.type === "investment_return";
+                      const isExpense =
+                        r.type === "expense" || r.type === "expense_from_saving";
+                      const actorLabel =
+                        r.actor_member?.display_name || r.actor || "Bersama";
+                      return (
+                        <tr
+                          key={r.id}
+                          className="hover:bg-[var(--bg-subtle)]/40 transition-colors"
+                        >
+                          <td className="py-3 px-4 text-xs text-[var(--text-secondary)] whitespace-nowrap">
+                            {formatDateID(r.date)}
+                          </td>
+                          <td className="py-3 px-4">
+                            <p className="font-medium text-[var(--text-primary)] text-xs">
+                              {r.description}
+                            </p>
+                            {r.notes ? (
+                              <p className="text-[11px] text-[var(--text-muted)] truncate max-w-[260px]">
+                                {r.notes}
+                              </p>
+                            ) : null}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge
+                                variant={
+                                  isPositive
+                                    ? "income"
+                                    : isExpense
+                                      ? "expense"
+                                      : "saving"
+                                }
+                              >
+                                {TX_TYPE_LABELS[r.type] ?? r.type}
+                              </Badge>
+                              {r.category?.name ? (
+                                <span className="text-xs text-[var(--text-secondary)]">
+                                  {r.category.name}
+                                </span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-[var(--text-secondary)]">
+                            <div>
+                              {r.source_account?.name && r.target_account?.name
+                                ? `${r.source_account.name} -> ${r.target_account.name}`
+                                : r.source_account?.name || r.target_account?.name || "-"}
+                            </div>
+                            {r.source_goal?.name || r.target_goal?.name ? (
+                              <div className="text-[11px] text-[var(--saving-text)]">
+                                {r.source_goal?.name && r.target_goal?.name
+                                  ? `${r.source_goal.name} -> ${r.target_goal.name}`
+                                  : r.target_goal?.name || r.source_goal?.name}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="py-3 px-4 text-xs text-[var(--text-secondary)]">
+                            {actorLabel}
+                          </td>
+                          <td
+                            className={cn(
+                              "py-3 px-4 text-right text-xs font-semibold tabular-nums whitespace-nowrap",
+                              isPositive
+                                ? "text-[var(--accent-text)]"
+                                : isExpense
+                                  ? "text-[var(--expense-text)]"
+                                  : "text-[var(--saving-text)]"
+                            )}
+                          >
+                            {isPositive ? "+" : isExpense ? "-" : ""}
+                            {formatIDR(r.amount)}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(r.id, r.description)}
+                              aria-label={`Hapus transaksi ${r.description}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Cards */}
+              <ul className="md:hidden divide-y divide-[var(--border-default)]">
+                {rows.map((r) => {
+                  const isPositive =
+                    r.type === "income" ||
+                    r.type === "opening_balance" ||
+                    r.type === "investment_return";
+                  const isExpense =
+                    r.type === "expense" || r.type === "expense_from_saving";
+                  const actorLabel =
+                    r.actor_member?.display_name || r.actor || "Bersama";
+                  return (
+                    <li key={r.id} className="p-4 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-medium text-[var(--text-primary)]">
+                          {r.description}
+                        </p>
+                        <span
+                          className={cn(
+                            "text-sm font-semibold tabular-nums shrink-0",
+                            isPositive
+                              ? "text-[var(--accent-text)]"
+                              : isExpense
+                                ? "text-[var(--expense-text)]"
+                                : "text-[var(--saving-text)]"
+                          )}
+                        >
+                          {isPositive ? "+" : isExpense ? "-" : ""}
+                          {formatIDR(r.amount)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                        <span>{formatDateID(r.date)}</span>
+                        <span>•</span>
+                        <span>{actorLabel}</span>
+                        <span>•</span>
+                        <Badge
+                          variant={
+                            isPositive ? "income" : isExpense ? "expense" : "saving"
+                          }
+                        >
+                          {TX_TYPE_LABELS[r.type] ?? r.type}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[11px] text-[var(--text-secondary)]">
+                          {r.source_account?.name || r.target_account?.name || "-"}
+                          {r.category?.name ? ` • ${r.category.name}` : ""}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r.id, r.description)}
+                          className="text-xs text-[var(--danger-text)] hover:underline"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+
+          {/* Pagination Footer (10, 20, 50, 100) */}
+          <div className="border-t border-[var(--border-default)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <span>Tampilkan</span>
+              <ShadcnSelect
+                value={String(pageSize)}
+                onValueChange={(v) => {
+                  setPageSize(Number(v));
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Jumlah baris per halaman"
+                  className="h-9 w-[76px] text-xs"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PAGE_SIZES.map((sz) => (
+                    <SelectItem key={sz} value={String(sz)}>
+                      {sz}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </ShadcnSelect>
+              <span>
+                per halaman ({startIdx}-{endIdx} dari{" "}
+                {totalCount.toLocaleString("id-ID")})
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                Sebelumnya
+              </Button>
+              <span className="text-xs font-medium text-[var(--text-primary)] tabular-nums px-2">
+                Hal {page} / {totalPages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages || loading}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Berikutnya
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <QuickAddModal
+        open={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        householdId={householdId}
+        currentMember={currentMember}
+        members={members}
+        accounts={accounts}
+        goals={goals}
+        categories={categories}
+        onSaved={triggerReload}
+      />
+    </div>
+  );
+}
