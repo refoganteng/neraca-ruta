@@ -24,12 +24,11 @@ import { Badge, Input, Skeleton } from "@/components/ui/primitives";
 import {
   ShadcnSelect,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { QuickAddModal } from "@/components/transactions/quick-add-modal";
 import type {
   AccountWithBalance,
@@ -451,60 +450,43 @@ export function TransactionsClient({
               </SelectContent>
             </ShadcnSelect>
           ) : (
-            <ShadcnSelect
+            <SearchableSelect
               value={categoryFilter}
               onValueChange={(v) => {
                 setCategoryFilter(v);
                 setPage(1);
               }}
-            >
-              <SelectTrigger aria-label="Filter kategori">
-                <SelectValue placeholder="Semua Kategori" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Semua Kategori</SelectItem>
-                {activeTab === "income" ? (
-                  categories
-                    .filter((c) => c.type === "income")
-                    .map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))
-                ) : activeTab === "expense" ? (
-                  categories
-                    .filter((c) => c.type === "expense")
-                    .map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))
-                ) : (
-                  <>
-                    <SelectGroup>
-                      <SelectLabel>Pengeluaran</SelectLabel>
-                      {categories
+              ariaLabel="Filter kategori"
+              placeholder="Semua Kategori"
+              searchPlaceholder="Cari kategori..."
+              options={[
+                { value: "all", label: "Semua Kategori" },
+                ...(activeTab === "income"
+                  ? categories
+                      .filter((c) => c.type === "income")
+                      .map((c) => ({ value: c.id, label: c.name }))
+                  : activeTab === "expense"
+                    ? categories
                         .filter((c) => c.type === "expense")
-                        .map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                    </SelectGroup>
-                    <SelectGroup>
-                      <SelectLabel>Pendapatan</SelectLabel>
-                      {categories
-                        .filter((c) => c.type === "income")
-                        .map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                    </SelectGroup>
-                  </>
-                )}
-              </SelectContent>
-            </ShadcnSelect>
+                        .map((c) => ({ value: c.id, label: c.name }))
+                    : [
+                        ...categories
+                          .filter((c) => c.type === "expense")
+                          .map((c) => ({
+                            value: c.id,
+                            label: c.name,
+                            group: "Pengeluaran",
+                          })),
+                        ...categories
+                          .filter((c) => c.type === "income")
+                          .map((c) => ({
+                            value: c.id,
+                            label: c.name,
+                            group: "Pendapatan",
+                          })),
+                      ]),
+              ]}
+            />
           )}
 
           <ShadcnSelect

@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import type {
   AccountWithBalance,
   CategoryItem,
@@ -448,18 +449,17 @@ export function QuickEntryClient({
                   </div>
                   <div className="space-y-1">
                     <Label>Kategori</Label>
-                    <ShadcnSelect value={categoryId} onValueChange={setCategoryId}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {expenseCategories.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </ShadcnSelect>
+                    <SearchableSelect
+                      value={categoryId}
+                      onValueChange={setCategoryId}
+                      options={expenseCategories.map((c) => ({
+                        value: c.id,
+                        label: c.name,
+                      }))}
+                      placeholder="Pilih kategori"
+                      searchPlaceholder="Cari kategori..."
+                      ariaLabel="Kategori Pengeluaran"
+                    />
                   </div>
                 </div>
 
@@ -525,18 +525,17 @@ export function QuickEntryClient({
                 </div>
                 <div className="space-y-1">
                   <Label>Kategori</Label>
-                  <ShadcnSelect value={categoryId} onValueChange={setCategoryId}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {incomeCategories.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </ShadcnSelect>
+                  <SearchableSelect
+                    value={categoryId}
+                    onValueChange={setCategoryId}
+                    options={incomeCategories.map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                    }))}
+                    placeholder="Pilih kategori"
+                    searchPlaceholder="Cari kategori..."
+                    ariaLabel="Kategori Pendapatan"
+                  />
                 </div>
               </div>
             ) : null}

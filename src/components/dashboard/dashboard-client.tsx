@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { CashflowChart } from "@/components/dashboard/cashflow-chart";
 import { SavingGaugeChart } from "@/components/dashboard/saving-gauge-chart";
 import { SavingAccountsDonutChart } from "@/components/dashboard/saving-accounts-donut-chart";
@@ -1016,25 +1017,21 @@ export function DashboardClient({
                       Perbandingan 12 bulan terakhir berdasarkan kategori
                     </CardDescription>
                   </div>
-                  <ShadcnSelect
+                  <SearchableSelect
                     value={trendCategoryId}
                     onValueChange={setTrendCategoryId}
-                  >
-                    <SelectTrigger
-                      aria-label="Filter kategori tren pengeluaran"
-                      className="w-full sm:w-[220px] h-9 text-xs"
-                    >
-                      <SelectValue placeholder="Semua Kategori" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Semua Kategori</SelectItem>
-                      {expenseTrend.categories.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </ShadcnSelect>
+                    ariaLabel="Filter kategori tren pengeluaran"
+                    placeholder="Semua Kategori"
+                    searchPlaceholder="Cari kategori..."
+                    className="w-full sm:w-[220px] h-9 text-xs"
+                    options={[
+                      { value: "all", label: "Semua Kategori" },
+                      ...expenseTrend.categories.map((c) => ({
+                        value: c.id,
+                        label: c.name,
+                      })),
+                    ]}
+                  />
                 </CardHeader>
                 <CardContent className="flex-1 flex flex-col">
                   <ExpenseTrendChart
