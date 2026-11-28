@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/select";
 import { CashflowChart } from "@/components/dashboard/cashflow-chart";
 import { SavingGaugeChart } from "@/components/dashboard/saving-gauge-chart";
+import { SavingAccountsDonutChart } from "@/components/dashboard/saving-accounts-donut-chart";
 import { SavingCumulativeChart } from "@/components/dashboard/saving-cumulative-chart";
 import { ExpenseTrendChart } from "@/components/dashboard/expense-trend-chart";
 import {
@@ -695,52 +696,57 @@ export function DashboardClient({
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-              {/* Chart 1: Financial Health Gauge + Goal Progress */}
-              <Card className="xl:col-span-4 min-w-0 flex flex-col">
+              {/* Chart 1: Financial Health Gauge + Saving Accounts Donut + Goal Progress */}
+              <Card className="xl:col-span-6 min-w-0 flex flex-col">
                 <CardHeader className="pb-2">
                   <CardTitle>Kesehatan & Target Tabungan</CardTitle>
-                  <CardDescription>Saving rate dan progres alokasi</CardDescription>
+                  <CardDescription>
+                    Saving rate, sebaran saldo per wadah, dan progres alokasi
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4 flex-1">
-                  <SavingGaugeChart savingRate={savingRate} />
+                  {(() => {
+                    // Consistent color map per saving account across donut chart & all goal bars
+                    const uniqueSavingAccounts = Array.from(
+                      new Map([
+                        ...summary.accounts
+                          .filter((a) => a.type === "saving" && a.balance > 0)
+                          .map((a) => [a.id, a.name] as const),
+                        ...goalMatrix
+                          .filter((m) => m.amount > 0)
+                          .map((m) => [m.account_id, m.account_name] as const),
+                      ]).entries()
+                    ).sort((a, b) => a[1].localeCompare(b[1]));
 
-                  <div className="space-y-3 pt-2 border-t border-[var(--border-default)]">
-                    {(() => {
-                      // Consistent color map per saving account across all goal bars
-                      const uniqueSavingAccounts = Array.from(
-                        new Map(
-                          goalMatrix
-                            .filter((m) => m.amount > 0)
-                            .map((m) => [m.account_id, m.account_name])
-                        ).entries()
-                      ).sort((a, b) => a[1].localeCompare(b[1]));
+                    const accColorMap = new Map(
+                      uniqueSavingAccounts.map(([id], idx) => [
+                        id,
+                        SAVING_ACCOUNT_COLORS[idx % SAVING_ACCOUNT_COLORS.length],
+                      ])
+                    );
 
-                      const accColorMap = new Map(
-                        uniqueSavingAccounts.map(([id], idx) => [
-                          id,
-                          SAVING_ACCOUNT_COLORS[idx % SAVING_ACCOUNT_COLORS.length],
-                        ])
-                      );
+                    const donutItems = summary.accounts
+                      .filter((a) => a.type === "saving" && a.balance > 0)
+                      .map((a) => ({
+                        id: a.id,
+                        name: a.name,
+                        amount: a.balance,
+                        color: accColorMap.get(a.id) ?? SAVING_ACCOUNT_COLORS[0],
+                      }));
 
-                      return (
-                        <>
-                          {uniqueSavingAccounts.length > 0 ? (
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]">
-                              {uniqueSavingAccounts.map(([accId, accName]) => (
-                                <span
-                                  key={accId}
-                                  className="inline-flex items-center gap-1.5"
-                                >
-                                  <span
-                                    className="h-2 w-2 rounded-xs shrink-0"
-                                    style={{ backgroundColor: accColorMap.get(accId) }}
-                                  />
-                                  <span>{accName}</span>
-                                </span>
-                              ))}
-                            </div>
-                          ) : null}
+                    return (
+                      <>
+                        {/* Top Row: Saving Rate Gauge (left) + Saving Accounts Donut (right) */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                          <div className="flex justify-center">
+                            <SavingGaugeChart savingRate={savingRate} />
+                          </div>
+                          <div className="sm:border-l sm:border-[var(--border-default)] sm:pl-4">
+                            <SavingAccountsDonutChart items={donutItems} />
+                          </div>
+                        </div>
 
+                        <div className="space-y-3 pt-3 border-t border-[var(--border-default)]">
                           {summary.goals.length === 0 ? (
                             <p className="text-xs text-[var(--text-muted)] text-center py-3">
                               Belum ada alokasi tabungan.
@@ -831,15 +837,15 @@ export function DashboardClient({
                               );
                             })
                           )}
-                        </>
-                      );
-                    })()}
-                  </div>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </CardContent>
               </Card>
 
               {/* Chart 2: Cumulative Savings Combo Chart (Non-stacked + Filter Alokasi + Last Month Label) */}
-              <Card className="xl:col-span-8 min-w-0 flex flex-col">
+              <Card className="xl:col-span-6 min-w-0 flex flex-col">
                 <CardHeader className="flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
                   <div>
                     <CardTitle>Kumulatif Tabungan per Bulan</CardTitle>
