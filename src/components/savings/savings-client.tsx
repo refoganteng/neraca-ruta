@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  Archive,
   ArrowLeftRight,
   CheckCircle2,
   Circle,
@@ -120,6 +121,21 @@ export function SavingsClient({
       setEditingGoal(null);
       reloadAll();
     }
+  };
+
+  const handleArchiveGoal = async (g: GoalWithBalance) => {
+    const warn =
+      g.current_amount > 0
+        ? `Alokasi "${g.name}" masih memiliki saldo ${formatIDR(g.current_amount)}. Arsipkan alokasi ini?`
+        : `Arsipkan alokasi "${g.name}"? (Riwayat transaksi lama tetap tersimpan)`;
+    if (!window.confirm(warn)) return;
+    setSaving(true);
+    const supabase = createClient();
+    await supabase.from("saving_goals").update({ is_archived: true }).eq("id", g.id);
+    setSaving(false);
+    setGoalModalOpen(false);
+    setEditingGoal(null);
+    reloadAll();
   };
 
   const totalGoalSaved = goals.reduce((s, g) => s + g.current_amount, 0);
@@ -422,17 +438,33 @@ export function SavingsClient({
               />
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setGoalModalOpen(false)}
-            >
-              Batal
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? "Menyimpan..." : editingGoal ? "Simpan Perubahan" : "Simpan Alokasi"}
-            </Button>
+          <div className="flex items-center justify-between gap-2 pt-2">
+            {editingGoal ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleArchiveGoal(editingGoal)}
+                className="text-[var(--danger-text)] hover:bg-[var(--danger-tint)]"
+              >
+                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                Arsipkan
+              </Button>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setGoalModalOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "Menyimpan..." : editingGoal ? "Simpan Perubahan" : "Simpan Alokasi"}
+              </Button>
+            </div>
           </div>
         </form>
       </Modal>

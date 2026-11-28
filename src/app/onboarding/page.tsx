@@ -2,12 +2,21 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Scale, Trash2 } from "lucide-react";
+import { Moon, Plus, Scale, Sun, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label, Select } from "@/components/ui/primitives";
-import type { FamilyRole, InstitutionType } from "@/types/database";
+import { Input, Label } from "@/components/ui/primitives";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import {
+  ShadcnSelect,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useTheme } from "@/components/theme-provider";
+import type { CategoryType, FamilyRole, InstitutionType } from "@/types/database";
 
 interface DraftAccount {
   name: string;
@@ -17,9 +26,32 @@ interface DraftAccount {
   goal_name: string;
 }
 
+interface DraftCategory {
+  name: string;
+  type: CategoryType;
+  monthly_budget: string;
+}
+
+const DEFAULT_GENERAL_CATEGORIES: DraftCategory[] = [
+  { name: "Gaji", type: "income", monthly_budget: "0" },
+  { name: "Bonus / Tunjangan", type: "income", monthly_budget: "0" },
+  { name: "Usaha / Sampingan", type: "income", monthly_budget: "0" },
+  { name: "Pendapatan Lainnya", type: "income", monthly_budget: "0" },
+  { name: "Makan & Minum", type: "expense", monthly_budget: "1500000" },
+  { name: "Belanja Dapur", type: "expense", monthly_budget: "1000000" },
+  { name: "Listrik, Air & Internet", type: "expense", monthly_budget: "500000" },
+  { name: "Transportasi", type: "expense", monthly_budget: "500000" },
+  { name: "Kebutuhan Rumah Tangga", type: "expense", monthly_budget: "600000" },
+  { name: "Kesehatan", type: "expense", monthly_budget: "0" },
+  { name: "Keluarga & Sosial", type: "expense", monthly_budget: "0" },
+  { name: "Hiburan", type: "expense", monthly_budget: "0" },
+  { name: "Pengeluaran Lainnya", type: "expense", monthly_budget: "0" },
+];
+
 export default function OnboardingPage() {
   const router = useRouter();
-  const [step, setStep] = React.useState<1 | 2>(1);
+  const { theme, toggleTheme } = useTheme();
+  const [step, setStep] = React.useState<1 | 2 | 3>(1);
   const [householdName, setHouseholdName] = React.useState("Neraca Rumah Tangga");
   const [displayName, setDisplayName] = React.useState("");
   const [familyRole, setFamilyRole] = React.useState<FamilyRole>("kepala_ruta");
@@ -53,6 +85,10 @@ export default function OnboardingPage() {
     },
   ]);
 
+  const [categories, setCategories] = React.useState<DraftCategory[]>(
+    DEFAULT_GENERAL_CATEGORIES
+  );
+
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
@@ -81,6 +117,30 @@ export default function OnboardingPage() {
 
       if (hhErr || !householdId) {
         throw new Error(hhErr?.message || "Gagal membuat rumah tangga.");
+      }
+
+      // Replace default non-system categories with the user's customized categories
+      await supabase
+        .from("categories")
+        .delete()
+        .eq("household_id", householdId)
+        .eq("is_system", false);
+
+      const validCategories = categories.filter((c) => c.name.trim());
+      if (validCategories.length > 0) {
+        const { error: catErr } = await supabase.from("categories").insert(
+          validCategories.map((c) => ({
+            household_id: householdId,
+            name: c.name.trim(),
+            type: c.type,
+            monthly_budget:
+              c.type === "expense"
+                ? Math.max(0, parseInt(c.monthly_budget || "0", 10) || 0)
+                : 0,
+            is_system: false,
+          }))
+        );
+        if (catErr) throw new Error(catErr.message);
       }
 
       // Create saving goals
@@ -169,20 +229,36 @@ export default function OnboardingPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#F6F7F4] py-8 px-4">
+    <main className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] py-8 px-4">
       <div className="mx-auto max-w-2xl space-y-6">
-        <div className="flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-xl bg-[#3F6212] text-white flex items-center justify-center">
-            <Scale className="h-5 w-5" aria-hidden="true" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-xl bg-[var(--accent-solid)] text-white flex items-center justify-center shrink-0">
+              <Scale className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
+                Siapkan NERUTA Anda
+              </h1>
+              <p className="text-xs text-[var(--text-muted)]">
+                Langkah {step} dari 3: atur rumah tangga, wadah, dan kategori sesuai kebutuhan Anda.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="font-display text-xl font-bold text-[#161916]">
-              Siapkan Neraca Rumah Tangga
-            </h1>
-            <p className="text-xs text-[#636A63]">
-              Mulai dari Freespace Rp 0 dengan memasukkan saldo awal (SAVEbefore) ke wadah tabungan.
-            </p>
-          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Mode terang" : "Mode gelap"}
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Moon className="h-4 w-4" aria-hidden="true" />
+            )}
+          </Button>
         </div>
 
         <form onSubmit={handleFinish}>
@@ -191,7 +267,7 @@ export default function OnboardingPage() {
               <CardHeader>
                 <CardTitle>Langkah 1: Identitas Rumah Tangga</CardTitle>
                 <CardDescription>
-                  Anda akan menjadi Admin pertama dan bisa mengundang anggota keluarga lain setelah ini.
+                  Anda menjadi Admin pertama dan bisa mengundang akun Google anggota keluarga lain di menu Pengaturan.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -202,7 +278,7 @@ export default function OnboardingPage() {
                     required
                     value={householdName}
                     onChange={(e) => setHouseholdName(e.target.value)}
-                    placeholder="Contoh: Neraca Ruta AR"
+                    placeholder="Contoh: Keluarga Bahagia"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -213,39 +289,43 @@ export default function OnboardingPage() {
                       required
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="Contoh: Revo"
+                      placeholder="Contoh: Budi"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="member-role">Peran di Rumah Tangga</Label>
-                    <Select
-                      id="member-role"
+                    <Label>Peran di Rumah Tangga</Label>
+                    <ShadcnSelect
                       value={familyRole}
-                      onChange={(e) => setFamilyRole(e.target.value as FamilyRole)}
+                      onValueChange={(v) => setFamilyRole(v as FamilyRole)}
                     >
-                      <option value="kepala_ruta">Kepala Ruta</option>
-                      <option value="suami">Suami</option>
-                      <option value="istri">Istri</option>
-                      <option value="anak">Anak</option>
-                      <option value="lainnya">Lainnya</option>
-                    </Select>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="kepala_ruta">Kepala Ruta</SelectItem>
+                        <SelectItem value="suami">Suami</SelectItem>
+                        <SelectItem value="istri">Istri</SelectItem>
+                        <SelectItem value="anak">Anak</SelectItem>
+                        <SelectItem value="lainnya">Lainnya</SelectItem>
+                      </SelectContent>
+                    </ShadcnSelect>
                   </div>
                 </div>
 
                 <div className="pt-2 flex justify-end">
                   <Button type="button" onClick={() => setStep(2)}>
-                    Lanjut ke Wadah & Saldo Awal
+                    Lanjut ke Wadah & Tabungan
                   </Button>
                 </div>
               </CardContent>
             </Card>
-          ) : (
+          ) : step === 2 ? (
             <div className="space-y-4">
               <Card>
                 <CardHeader>
                   <CardTitle>Langkah 2A: Alokasi Tabungan</CardTitle>
                   <CardDescription>
-                    Tentukan tujuan tabungan keluarga Anda. Bisa ditambah kapan saja.
+                    Tentukan tujuan tabungan keluarga Anda. Bisa diubah kapan saja.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
@@ -264,29 +344,25 @@ export default function OnboardingPage() {
                         />
                       </div>
                       <div className="sm:col-span-3 space-y-1">
-                        <Label htmlFor={`goal-target-${idx}`}>Target Akhir (Rp)</Label>
-                        <Input
+                        <Label htmlFor={`goal-target-${idx}`}>Target Akhir</Label>
+                        <CurrencyInput
                           id={`goal-target-${idx}`}
-                          type="number"
-                          min={0}
                           value={g.target}
-                          onChange={(e) => {
+                          onValueChange={(val) => {
                             const next = [...goals];
-                            next[idx] = { ...g, target: e.target.value };
+                            next[idx] = { ...g, target: val };
                             setGoals(next);
                           }}
                         />
                       </div>
                       <div className="sm:col-span-3 space-y-1">
-                        <Label htmlFor={`goal-monthly-${idx}`}>Target/Bulan (Rp)</Label>
-                        <Input
+                        <Label htmlFor={`goal-monthly-${idx}`}>Target/Bulan</Label>
+                        <CurrencyInput
                           id={`goal-monthly-${idx}`}
-                          type="number"
-                          min={0}
                           value={g.monthly}
-                          onChange={(e) => {
+                          onValueChange={(val) => {
                             const next = [...goals];
-                            next[idx] = { ...g, monthly: e.target.value };
+                            next[idx] = { ...g, monthly: val };
                             setGoals(next);
                           }}
                         />
@@ -319,16 +395,16 @@ export default function OnboardingPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Langkah 2B: Wadah Uang & Saldo Awal (SAVEbefore)</CardTitle>
+                  <CardTitle>Langkah 2B: Wadah Uang & Saldo Awal</CardTitle>
                   <CardDescription>
-                    Biarkan saldo awal Freespace di Rp 0 dan masukkan uang yang sudah dimiliki ke wadah Tabungan.
+                    Mulai Freespace dari Rp 0 dan masukkan uang yang sudah dimiliki ke wadah Tabungan (SAVEbefore).
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {accounts.map((a, idx) => (
                     <div
                       key={idx}
-                      className="rounded-xl border border-[#E4E7E0] p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end"
+                      className="rounded-xl border border-[var(--border-default)] p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end"
                     >
                       <div className="sm:col-span-4 space-y-1">
                         <Label htmlFor={`acc-name-${idx}`}>Nama Wadah</Label>
@@ -343,33 +419,35 @@ export default function OnboardingPage() {
                         />
                       </div>
                       <div className="sm:col-span-3 space-y-1">
-                        <Label htmlFor={`acc-type-${idx}`}>Jenis Wadah</Label>
-                        <Select
-                          id={`acc-type-${idx}`}
+                        <Label>Jenis Wadah</Label>
+                        <ShadcnSelect
                           value={a.type}
-                          onChange={(e) => {
+                          onValueChange={(v) => {
                             const next = [...accounts];
                             next[idx] = {
                               ...a,
-                              type: e.target.value as "freespace" | "saving",
+                              type: v as "freespace" | "saving",
                             };
                             setAccounts(next);
                           }}
                         >
-                          <option value="freespace">Freespace (Belanja)</option>
-                          <option value="saving">Tabungan</option>
-                        </Select>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="freespace">Freespace</SelectItem>
+                            <SelectItem value="saving">Tabungan</SelectItem>
+                          </SelectContent>
+                        </ShadcnSelect>
                       </div>
                       <div className="sm:col-span-4 space-y-1">
-                        <Label htmlFor={`acc-bal-${idx}`}>Saldo Awal (Rp)</Label>
-                        <Input
+                        <Label htmlFor={`acc-bal-${idx}`}>Saldo Awal</Label>
+                        <CurrencyInput
                           id={`acc-bal-${idx}`}
-                          type="number"
-                          min={0}
                           value={a.opening_balance}
-                          onChange={(e) => {
+                          onValueChange={(val) => {
                             const next = [...accounts];
-                            next[idx] = { ...a, opening_balance: e.target.value };
+                            next[idx] = { ...a, opening_balance: val };
                             setAccounts(next);
                           }}
                         />
@@ -409,30 +487,133 @@ export default function OnboardingPage() {
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Tambah Wadah
                   </Button>
 
-                  {errorMsg ? (
-                    <div
-                      role="alert"
-                      className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#B91C1C]"
-                    >
-                      {errorMsg}
-                    </div>
-                  ) : null}
-
                   <div className="pt-3 flex items-center justify-between gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setStep(1)}
-                    >
+                    <Button type="button" variant="outline" onClick={() => setStep(1)}>
                       Kembali
                     </Button>
-                    <Button type="submit" disabled={submitting}>
-                      {submitting ? "Menyimpan..." : "Simpan & Buka Dashboard"}
+                    <Button type="button" onClick={() => setStep(3)}>
+                      Lanjut ke Kategori
                     </Button>
                   </div>
                 </CardContent>
               </Card>
             </div>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>Langkah 3: Kategori Umum (Opsional Ubah/Tambah)</CardTitle>
+                <CardDescription>
+                  Sesuaikan kategori pendapatan dan pengeluaran sesuai kebiasaan rumah tangga Anda. Kosongkan budget jika non-rutin.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+                  {categories.map((c, idx) => (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center rounded-xl border border-[var(--border-default)] p-2.5"
+                    >
+                      <div className="sm:col-span-5">
+                        <Input
+                          aria-label="Nama kategori"
+                          value={c.name}
+                          placeholder="Nama kategori"
+                          onChange={(e) => {
+                            const next = [...categories];
+                            next[idx] = { ...c, name: e.target.value };
+                            setCategories(next);
+                          }}
+                          className="h-9 text-xs"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <ShadcnSelect
+                          value={c.type}
+                          onValueChange={(v) => {
+                            const next = [...categories];
+                            next[idx] = { ...c, type: v as CategoryType };
+                            setCategories(next);
+                          }}
+                        >
+                          <SelectTrigger className="h-9 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="expense">Pengeluaran</SelectItem>
+                            <SelectItem value="income">Pendapatan</SelectItem>
+                          </SelectContent>
+                        </ShadcnSelect>
+                      </div>
+                      <div className="sm:col-span-3">
+                        {c.type === "expense" ? (
+                          <CurrencyInput
+                            aria-label="Budget bulanan"
+                            placeholder="Non-rutin"
+                            value={c.monthly_budget}
+                            onValueChange={(val) => {
+                              const next = [...categories];
+                              next[idx] = { ...c, monthly_budget: val };
+                              setCategories(next);
+                            }}
+                            className="h-9 text-xs"
+                          />
+                        ) : (
+                          <span className="text-[11px] text-[var(--text-muted)] px-2">
+                            Pemasukan
+                          </span>
+                        )}
+                      </div>
+                      <div className="sm:col-span-1 flex justify-end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Hapus kategori"
+                          onClick={() =>
+                            setCategories(categories.filter((_, i) => i !== idx))
+                          }
+                          className="h-8 w-8"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setCategories([
+                      ...categories,
+                      { name: "", type: "expense", monthly_budget: "0" },
+                    ])
+                  }
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Tambah Kategori
+                </Button>
+
+                {errorMsg ? (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3 text-xs text-[var(--danger-text)]"
+                  >
+                    {errorMsg}
+                  </div>
+                ) : null}
+
+                <div className="pt-3 flex items-center justify-between gap-3">
+                  <Button type="button" variant="outline" onClick={() => setStep(2)}>
+                    Kembali
+                  </Button>
+                  <Button type="submit" disabled={submitting}>
+                    {submitting ? "Menyimpan..." : "Simpan & Buka Dashboard"}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           )}
         </form>
       </div>

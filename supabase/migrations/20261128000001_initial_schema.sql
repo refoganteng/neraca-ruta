@@ -255,20 +255,20 @@ BEGIN
     v_uid
   );
 
-  -- Create default system category for Monthly Balancer
+  -- Create general default categories for new households
   INSERT INTO public.categories (household_id, name, type, monthly_budget, is_system)
   VALUES
     (v_household_id, 'Monthly Balancer', 'expense', 0, true),
-    (v_household_id, 'Gaji Pokok', 'income', 0, false),
-    (v_household_id, 'Tunjangan / Bonus', 'income', 0, false),
+    (v_household_id, 'Gaji', 'income', 0, false),
+    (v_household_id, 'Bonus / Tunjangan', 'income', 0, false),
     (v_household_id, 'Pendapatan Lainnya', 'income', 0, false),
-    (v_household_id, 'Bahan Makan dan Minum', 'expense', 750000, false),
-    (v_household_id, 'Makanan dan Minuman Jadi', 'expense', 1500000, false),
-    (v_household_id, 'Listrik & Air', 'expense', 300000, false),
-    (v_household_id, 'Transportasi & Kendaraan', 'expense', 500000, false),
-    (v_household_id, 'Keluarga & Orang Tua', 'expense', 1500000, false),
-    (v_household_id, 'Kebutuhan Rumah & Persediaan', 'expense', 600000, false),
-    (v_household_id, 'Pengeluaran Lainnya', 'expense', 250000, false);
+    (v_household_id, 'Makan & Minum', 'expense', 1500000, false),
+    (v_household_id, 'Belanja Dapur', 'expense', 1000000, false),
+    (v_household_id, 'Listrik, Air & Internet', 'expense', 500000, false),
+    (v_household_id, 'Transportasi', 'expense', 500000, false),
+    (v_household_id, 'Kebutuhan Rumah Tangga', 'expense', 600000, false),
+    (v_household_id, 'Kesehatan', 'expense', 0, false),
+    (v_household_id, 'Pengeluaran Lainnya', 'expense', 0, false);
 
   RETURN v_household_id;
 END;

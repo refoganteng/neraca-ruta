@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Save } from "lucide-react";
+import { Archive, Pencil, Plus, Save } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatIDR, MONTHS_ID } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ export function BudgetClient({
   const [categories, setCategories] = React.useState<CategoryItem[]>(initialCategories);
   const [draftBudgets, setDraftBudgets] = React.useState<Record<string, string>>({});
   const [addOpen, setAddOpen] = React.useState(false);
+  const [editingCat, setEditingCat] = React.useState<CategoryItem | null>(null);
 
   const [newName, setNewName] = React.useState("");
   const [newType, setNewType] = React.useState<CategoryType>("expense");
@@ -71,22 +72,58 @@ export function BudgetClient({
     reload();
   };
 
-  const handleAddCategory = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingCat(null);
+    setNewName("");
+    setNewType("expense");
+    setNewBudget("0");
+    setAddOpen(true);
+  };
+
+  const openEditModal = (cat: CategoryItem) => {
+    setEditingCat(cat);
+    setNewName(cat.name);
+    setNewType(cat.type);
+    setNewBudget(String(cat.monthly_budget));
+    setAddOpen(true);
+  };
+
+  const handleSaveCategoryModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
-    setSavingId("new");
+    setSavingId("modal");
     const supabase = createClient();
-    await supabase.from("categories").insert({
-      household_id: householdId,
+    const payload = {
       name: newName.trim(),
       type: newType,
       monthly_budget:
         newType === "expense" ? Math.max(0, parseInt(newBudget || "0", 10) || 0) : 0,
-    });
+    };
+
+    if (editingCat) {
+      await supabase.from("categories").update(payload).eq("id", editingCat.id);
+    } else {
+      await supabase.from("categories").insert({ household_id: householdId, ...payload });
+    }
     setSavingId(null);
+    setEditingCat(null);
     setNewName("");
     setNewBudget("0");
     setAddOpen(false);
+    reload();
+  };
+
+  const handleArchiveCategory = async (cat: CategoryItem) => {
+    if (cat.is_system) return;
+    if (!window.confirm(`Arsipkan kategori "${cat.name}"? (Riwayat transaksi lama tetap aman)`)) {
+      return;
+    }
+    setSavingId(cat.id);
+    const supabase = createClient();
+    await supabase.from("categories").update({ is_archived: true }).eq("id", cat.id);
+    setSavingId(null);
+    setAddOpen(false);
+    setEditingCat(null);
     reload();
   };
 
@@ -146,7 +183,7 @@ export function BudgetClient({
               ))}
             </SelectContent>
           </ShadcnSelect>
-          <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
+          <Button type="button" size="sm" onClick={openCreateModal}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             Tambah Kategori
           </Button>
@@ -240,6 +277,16 @@ export function BudgetClient({
                           <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
                       ) : null}
+                      {!cat.is_system ? (
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(cat)}
+                          aria-label={`Ubah kategori ${cat.name}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] shrink-0"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -266,9 +313,21 @@ export function BudgetClient({
               <span className="text-xs font-medium text-[var(--text-primary)] truncate">
                 {cat.name}
               </span>
-              <span className="text-xs font-semibold text-[var(--accent-text)] tabular-nums shrink-0">
-                {formatIDR(cat.spent ?? 0)}
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-xs font-semibold text-[var(--accent-text)] tabular-nums">
+                  {formatIDR(cat.spent ?? 0)}
+                </span>
+                {!cat.is_system ? (
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(cat)}
+                    aria-label={`Ubah kategori ${cat.name}`}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                  >
+                    <Pencil className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
             </div>
           ))}
         </CardContent>
@@ -277,9 +336,9 @@ export function BudgetClient({
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        title="Tambah Kategori"
+        title={editingCat ? `Ubah Kategori: ${editingCat.name}` : "Tambah Kategori"}
       >
-        <form onSubmit={handleAddCategory} className="space-y-4">
+        <form onSubmit={handleSaveCategoryModal} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="cat-name">Nama Kategori</Label>
             <Input
@@ -317,13 +376,29 @@ export function BudgetClient({
               </div>
             ) : null}
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
-              Batal
-            </Button>
-            <Button type="submit" disabled={savingId === "new"}>
-              Simpan Kategori
-            </Button>
+          <div className="flex items-center justify-between gap-2 pt-2">
+            {editingCat && !editingCat.is_system ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleArchiveCategory(editingCat)}
+                className="text-[var(--danger-text)] hover:bg-[var(--danger-tint)]"
+              >
+                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                Arsipkan
+              </Button>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={savingId === "modal"}>
+                {editingCat ? "Simpan Perubahan" : "Simpan Kategori"}
+              </Button>
+            </div>
           </div>
         </form>
       </Modal>

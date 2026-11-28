@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, Plus, Scale, Wallet } from "lucide-react";
+import { Archive, CheckCircle2, Pencil, Plus, Scale, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatGrams, formatIDR } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ export function AccountsClient({
   const [accounts, setAccounts] = React.useState<AccountWithBalance[]>(initialAccounts);
   const [realInputs, setRealInputs] = React.useState<Record<string, string>>({});
   const [addOpen, setAddOpen] = React.useState(false);
+  const [editingAccount, setEditingAccount] = React.useState<AccountWithBalance | null>(null);
 
   const [newName, setNewName] = React.useState("");
   const [newType, setNewType] = React.useState<AccountType>("freespace");
@@ -59,24 +60,65 @@ export function AccountsClient({
     if (data) setAccounts(data as AccountWithBalance[]);
   };
 
-  const handleAddAccount = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingAccount(null);
+    setNewName("");
+    setNewType("freespace");
+    setNewInst("bank");
+    setAddOpen(true);
+  };
+
+  const openEditModal = (acc: AccountWithBalance) => {
+    setEditingAccount(acc);
+    setNewName(acc.name);
+    setNewType(acc.type);
+    setNewInst(acc.institution_type);
+    setAddOpen(true);
+  };
+
+  const handleSaveAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
     setSaving(true);
     const supabase = createClient();
-    const { error } = await supabase.from("accounts").insert({
-      household_id: householdId,
+    const payload = {
       name: newName.trim(),
       type: newType,
       institution_type: newInst,
       color: newType === "freespace" ? "#3F6212" : "#A16207",
-    });
+    };
+
+    const { error } = editingAccount
+      ? await supabase
+          .from("accounts")
+          .update(payload)
+          .eq("id", editingAccount.id)
+      : await supabase
+          .from("accounts")
+          .insert({ household_id: householdId, ...payload });
+
     setSaving(false);
     if (!error) {
       setNewName("");
+      setEditingAccount(null);
       setAddOpen(false);
       reloadAccounts();
     }
+  };
+
+  const handleArchiveAccount = async (acc: AccountWithBalance) => {
+    const warn =
+      acc.balance !== 0
+        ? `Wadah "${acc.name}" masih memiliki saldo ${formatIDR(acc.balance)}. Arsipkan wadah ini? (Riwayat transaksi tetap aman)`
+        : `Arsipkan wadah "${acc.name}"? (Riwayat transaksi lama tetap tersimpan)`;
+    if (!window.confirm(warn)) return;
+    setSaving(true);
+    const supabase = createClient();
+    await supabase.from("accounts").update({ is_archived: true }).eq("id", acc.id);
+    setSaving(false);
+    setAddOpen(false);
+    setEditingAccount(null);
+    reloadAccounts();
   };
 
   const handleBalanceAccount = async (acc: AccountWithBalance) => {
@@ -278,6 +320,15 @@ export function AccountsClient({
                       <Scale className="h-3.5 w-3.5" aria-hidden="true" />
                       {diff === 0 ? "Catat" : "Balance"}
                     </Button>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(acc)}
+                      aria-label={`Ubah wadah ${acc.name}`}
+                      title="Ubah / Arsipkan wadah"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] shrink-0"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
               );
@@ -299,7 +350,7 @@ export function AccountsClient({
             Pantau posisi uang per rekening/dompet dan cocokkan saldo buku dengan saldo asli.
           </p>
         </div>
-        <Button type="button" onClick={() => setAddOpen(true)}>
+        <Button type="button" onClick={openCreateModal}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Tambah Wadah
         </Button>
@@ -355,10 +406,10 @@ export function AccountsClient({
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        title="Tambah Wadah Uang"
-        description="Buat wadah baru untuk Freespace belanja atau Tabungan/Investasi."
+        title={editingAccount ? `Ubah Wadah: ${editingAccount.name}` : "Tambah Wadah Uang"}
+        description="Kelola wadah untuk Freespace belanja atau Tabungan/Investasi."
       >
-        <form onSubmit={handleAddAccount} className="space-y-4">
+        <form onSubmit={handleSaveAccount} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="new-acc-name">Nama Wadah</Label>
             <Input
@@ -404,13 +455,33 @@ export function AccountsClient({
               </ShadcnSelect>
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
-              Batal
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? "Menyimpan..." : "Simpan Wadah"}
-            </Button>
+          <div className="flex items-center justify-between gap-2 pt-2">
+            {editingAccount ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleArchiveAccount(editingAccount)}
+                className="text-[var(--danger-text)] hover:bg-[var(--danger-tint)]"
+              >
+                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                Arsipkan
+              </Button>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving
+                  ? "Menyimpan..."
+                  : editingAccount
+                    ? "Simpan Perubahan"
+                    : "Simpan Wadah"}
+              </Button>
+            </div>
           </div>
         </form>
       </Modal>
