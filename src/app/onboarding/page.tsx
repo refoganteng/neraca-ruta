@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Check, Moon, Plus, Scale, Sun, Trash2 } from "lucide-react";
+import { Check, LogOut, Moon, Plus, Scale, Sun, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
@@ -91,7 +91,20 @@ export default function OnboardingPage() {
   );
 
   const [submitting, setSubmitting] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      router.push("/login");
+      router.refresh();
+    } catch {
+      setSigningOut(false);
+    }
+  };
 
   const handleFinish = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -277,22 +290,38 @@ export default function OnboardingPage() {
               </div>
             </div>
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={toggleTheme}
-              aria-label={
-                theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"
-              }
-              title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
-            >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </Button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleSignOut}
+                disabled={signingOut || submitting}
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--danger-text)]"
+                title="Batal dan keluar ke halaman login"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {signingOut ? "Keluar..." : "Keluar"}
+                </span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={toggleTheme}
+                aria-label={
+                  theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"
+                }
+                title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Moon className="h-4 w-4" aria-hidden="true" />
+                )}
+              </Button>
+            </div>
           </div>
 
           {/* 3-Step Indicator */}
