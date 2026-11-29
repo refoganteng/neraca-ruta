@@ -1,35 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { Eye, EyeOff, KeyRound, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Eye, EyeOff, KeyRound, LogOut, ShieldCheck } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
 
-const DISMISS_PREFIX = "neruta-e2ee-prompt-dismissed:";
-const DISMISS_EVENT = "neruta:e2ee-prompt-dismissed";
-
 function emptySubscribe() {
   return () => {};
-}
-
-function subscribeDismiss(cb: () => void) {
-  window.addEventListener(DISMISS_EVENT, cb);
-  window.addEventListener("storage", cb);
-  return () => {
-    window.removeEventListener(DISMISS_EVENT, cb);
-    window.removeEventListener("storage", cb);
-  };
-}
-
-function readDismissed(householdId: string): boolean {
-  if (typeof window === "undefined" || !householdId) return true;
-  try {
-    return window.localStorage.getItem(`${DISMISS_PREFIX}${householdId}`) === "1";
-  } catch {
-    return false;
-  }
 }
 
 export function FamilyKeyPromptModal({
@@ -37,11 +18,13 @@ export function FamilyKeyPromptModal({
 }: {
   householdName: string;
 }) {
+  const router = useRouter();
   const { householdId, isSuperAdmin, hasKey, setPassphrase } =
     useHouseholdCrypto();
   const [input, setInput] = React.useState("");
   const [showKey, setShowKey] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [signingOut, setSigningOut] = React.useState(false);
 
   const hydrated = React.useSyncExternalStore(
     emptySubscribe,
@@ -49,26 +32,7 @@ export function FamilyKeyPromptModal({
     () => false
   );
 
-  const dismissed = React.useSyncExternalStore(
-    subscribeDismiss,
-    () => readDismissed(householdId),
-    () => true
-  );
-
-  const open =
-    hydrated && !isSuperAdmin && Boolean(householdId) && !hasKey && !dismissed;
-
-  const handleDismiss = React.useCallback(() => {
-    if (typeof window !== "undefined" && householdId) {
-      try {
-        window.localStorage.setItem(`${DISMISS_PREFIX}${householdId}`, "1");
-        window.dispatchEvent(new Event(DISMISS_EVENT));
-      } catch {
-        // ignore storage errors
-      }
-    }
-    setError(null);
-  }, [householdId]);
+  const open = hydrated && !isSuperAdmin && Boolean(householdId) && !hasKey;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,12 +46,25 @@ export function FamilyKeyPromptModal({
     setError(null);
   };
 
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      router.push("/login");
+      router.refresh();
+    } catch {
+      setSigningOut(false);
+    }
+  };
+
   return (
     <Modal
       open={open}
-      onClose={handleDismiss}
+      onClose={() => {}}
+      dismissible={false}
       title="Masukkan Sandi Keluarga"
-      description={`Buka catatan transaksi terenkripsi untuk ${householdName}`}
+      description={`Wajib diisi sekali di browser ini untuk membuka data ${householdName}`}
       centered
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -98,12 +75,13 @@ export function FamilyKeyPromptModal({
           />
           <div className="space-y-1">
             <p className="font-semibold text-[var(--text-primary)]">
-              Cukup dimasukkan sekali di perangkat ini
+              Enkripsi End-to-End (Zero-Knowledge)
             </p>
             <p>
-              Sandi Keluarga digunakan untuk membaca dan mengenkripsi deskripsi
+              Sandi Keluarga dipakai untuk membaca dan mengenkripsi deskripsi
               serta catatan transaksi rumah tangga Anda. Jika belum tahu,
-              tanyakan kepada Kepala Keluarga (Admin Ruta).
+              tanyakan kepada Kepala Keluarga (Admin Ruta). Cukup dimasukkan
+              sekali di browser ini.
             </p>
           </div>
         </div>
@@ -122,6 +100,7 @@ export function FamilyKeyPromptModal({
               placeholder="Masukkan Sandi Keluarga..."
               autoComplete="off"
               autoFocus
+              required
               className="h-10 pr-10"
             />
             <button
@@ -139,8 +118,7 @@ export function FamilyKeyPromptModal({
             </button>
           </div>
           <p className="text-[11px] text-[var(--text-muted)]">
-            Minimal 4 karakter. Bisa diubah atau diisi ulang kapan saja di menu
-            Pengaturan.
+            Minimal 4 karakter. Bisa diubah kapan saja di menu Pengaturan.
           </p>
         </div>
 
@@ -150,18 +128,25 @@ export function FamilyKeyPromptModal({
           </p>
         ) : null}
 
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-1">
           <Button
             type="button"
-            variant="outline"
-            onClick={handleDismiss}
+            variant="ghost"
+            size="sm"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="w-full sm:w-auto text-[var(--text-muted)] hover:text-[var(--danger-text)]"
+          >
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            {signingOut ? "Keluar..." : "Keluar Akun"}
+          </Button>
+          <Button
+            type="submit"
+            disabled={signingOut || input.trim().length < 4}
             className="w-full sm:w-auto"
           >
-            Nanti Saja
-          </Button>
-          <Button type="submit" className="w-full sm:w-auto">
             <KeyRound className="h-4 w-4" aria-hidden="true" />
-            Simpan Sandi Keluarga
+            Simpan & Buka NERUTA
           </Button>
         </div>
       </form>

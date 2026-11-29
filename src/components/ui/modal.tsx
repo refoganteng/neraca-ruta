@@ -13,6 +13,7 @@ interface ModalProps {
   children: React.ReactNode;
   className?: string;
   centered?: boolean;
+  dismissible?: boolean;
 }
 
 export function Modal({
@@ -23,16 +24,17 @@ export function Modal({
   children,
   className,
   centered = false,
+  dismissible = true,
 }: ModalProps) {
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || !dismissible) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open, dismissible, onClose]);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -46,7 +48,7 @@ export function Modal({
       aria-modal="true"
       aria-labelledby="modal-title"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (dismissible && e.target === e.currentTarget) onClose();
       }}
     >
       <div
@@ -68,14 +70,16 @@ export function Modal({
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">{description}</p>
             ) : null}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup dialog"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          {dismissible ? (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup dialog"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
         <div className="p-6">{children}</div>
       </div>

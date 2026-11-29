@@ -54,7 +54,12 @@ export function SettingsClient({
   initialAccessRequests = [],
 }: SettingsClientProps) {
   const router = useRouter();
-  const { hasKey, setPassphrase, clearPassphrase } = useHouseholdCrypto();
+  const {
+    isSuperAdmin: isE2eeExempt,
+    hasKey,
+    setPassphrase,
+    clearPassphrase,
+  } = useHouseholdCrypto();
   const [e2eeInput, setE2eeInput] = React.useState("");
   const [showE2eeInput, setShowE2eeInput] = React.useState(false);
   const isAdmin = currentMember?.access_role === "admin";
@@ -422,7 +427,7 @@ export function SettingsClient({
       </Card>
 
       {/* E2EE Family Privacy Key (for non-super-admin households) */}
-      {!isSuperAdmin ? (
+      {!isSuperAdmin && !isE2eeExempt ? (
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between gap-2">

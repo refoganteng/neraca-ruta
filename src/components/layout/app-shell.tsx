@@ -58,6 +58,7 @@ interface AppShellProps {
   initialSchedules: ScheduledTransactionItem[];
   justExecutedSchedules: ExecutedScheduleNotice[];
   isSuperAdmin?: boolean;
+  e2eeExempt?: boolean;
   pendingAccessCount?: number;
   children: React.ReactNode;
 }
@@ -77,7 +78,7 @@ export function AppShell(props: AppShellProps) {
   return (
     <CryptoProvider
       householdId={props.household.id}
-      isSuperAdmin={Boolean(props.isSuperAdmin)}
+      isSuperAdmin={Boolean(props.e2eeExempt ?? props.isSuperAdmin)}
     >
       <ReminderProvider
         householdId={props.household.id}

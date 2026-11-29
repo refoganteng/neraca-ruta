@@ -1,5 +1,6 @@
 import * as React from "react";
 import { redirect } from "next/navigation";
+import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js";
 import {
   createClient,
   getHouseholdContext,
@@ -48,13 +49,14 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   let initialSchedules: ScheduledTransactionItem[] = [];
   let justExecutedSchedules: ExecutedScheduleNotice[] = [];
   let isSuperAdmin = false;
+  let e2eeExempt = false;
   let pendingAccessCount = 0;
 
   try {
     const supabase = await createClient();
     const todayISO = getJakartaTodayISO();
 
-    const [remRes, accRes, schedRes, superRes] = await Promise.all([
+    const [remRes, accRes, schedRes, superRes, superHhRes] = await Promise.all([
       supabase
         .from("reminders")
         .select(
@@ -71,16 +73,49 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
         .eq("household_id", ctx.household.id)
         .order("next_run_date", { ascending: true }),
       supabase.rpc("is_super_admin"),
+      supabase.rpc("is_super_admin_household", {
+        p_household_id: ctx.household.id,
+      }),
     ]);
 
     if (!superRes.error && superRes.data === true) {
       isSuperAdmin = true;
+      e2eeExempt = true;
       const { count } = await supabase
         .from("app_access_requests")
         .select("id", { count: "exact", head: true })
         .eq("status", "pending");
       if (typeof count === "number") {
         pendingAccessCount = count;
+      }
+    } else if (!superHhRes.error && superHhRes.data === true) {
+      e2eeExempt = true;
+    } else if (
+      superHhRes.error &&
+      process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+    ) {
+      // Fallback before migration 006 is applied: check if any household member email is a super admin
+      const memberEmails = ctx.members
+        .map((m) => m.email?.toLowerCase())
+        .filter((e): e is string => Boolean(e));
+      if (memberEmails.length > 0) {
+        const adminClient = createSupabaseAdminClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL,
+          process.env.SUPABASE_SERVICE_ROLE_KEY,
+          { auth: { persistSession: false, autoRefreshToken: false } }
+        );
+        const { data: saRows } = await adminClient
+          .from("app_super_admins")
+          .select("email");
+        if (
+          Array.isArray(saRows) &&
+          saRows.some((r) =>
+            memberEmails.includes(String(r.email || "").toLowerCase())
+          )
+        ) {
+          e2eeExempt = true;
+        }
       }
     }
 
@@ -150,6 +185,7 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
       initialSchedules={initialSchedules}
       justExecutedSchedules={justExecutedSchedules}
       isSuperAdmin={isSuperAdmin}
+      e2eeExempt={e2eeExempt}
       pendingAccessCount={pendingAccessCount}
     >
       {children}
