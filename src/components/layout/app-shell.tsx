@@ -7,6 +7,7 @@ import {
   ArrowLeftRight,
   Bell,
   BellRing,
+  CalendarClock,
   ChevronRight,
   LayoutGrid,
   LogOut,
@@ -32,11 +33,14 @@ import {
   ReminderProvider,
   useReminders,
 } from "@/components/reminders/reminder-provider";
+import { ScheduledTopbarMenu } from "@/components/scheduled/scheduled-topbar-menu";
 import type {
   AccountWithBalance,
+  ExecutedScheduleNotice,
   Household,
   HouseholdMember,
   ReminderItem,
+  ScheduledTransactionItem,
 } from "@/types/database";
 
 interface AppShellProps {
@@ -47,12 +51,15 @@ interface AppShellProps {
   initialReminders: ReminderItem[];
   remindersTableReady: boolean;
   freespaceAccounts: AccountWithBalance[];
+  initialSchedules: ScheduledTransactionItem[];
+  justExecutedSchedules: ExecutedScheduleNotice[];
   children: React.ReactNode;
 }
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutGrid },
   { href: "/transaksi", label: "Transaksi", icon: ArrowLeftRight },
+  { href: "/terjadwal", label: "Terjadwal", icon: CalendarClock },
   { href: "/wadah", label: "Wadah & Saldo", icon: Wallet },
   { href: "/tabungan", label: "Tabungan", icon: PiggyBank },
   { href: "/budget", label: "Budget", icon: SlidersHorizontal },
@@ -76,6 +83,8 @@ function AppShellInner({
   userEmail,
   userAvatar,
   freespaceAccounts,
+  initialSchedules,
+  justExecutedSchedules,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -105,6 +114,7 @@ function AppShellInner({
     if (pathname === "/") return "Dashboard";
     if (pathname.startsWith("/cepat")) return "Catat Cepat";
     if (pathname.startsWith("/transaksi")) return "Transaksi";
+    if (pathname.startsWith("/terjadwal")) return "Transaksi Terjadwal";
     if (pathname.startsWith("/wadah")) return "Wadah & Saldo";
     if (pathname.startsWith("/tabungan")) return "Tabungan & Target";
     if (pathname.startsWith("/budget")) return "Budget & Kategori";
@@ -316,8 +326,12 @@ function AppShellInner({
             </nav>
           </div>
 
-          {/* Right: Mobile = Install + Switch Theme + Google Avatar | Desktop = Install + Theme + Name/Role + Avatar + Logout */}
+          {/* Right: Scheduled Queue + Install + Switch Theme + Profile */}
           <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <ScheduledTopbarMenu
+              schedules={initialSchedules}
+              justExecuted={justExecutedSchedules}
+            />
             <InstallPwaButton />
 
             <Button
@@ -461,7 +475,7 @@ function AppShellInner({
           <Plus className="h-6 w-6" aria-hidden="true" />
         </Link>
 
-        {NAV_ITEMS.slice(2, 4).map((item) => {
+        {NAV_ITEMS.slice(3, 5).map((item) => {
           const Icon = item.icon;
           const active = pathname.startsWith(item.href);
           return (

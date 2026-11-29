@@ -159,3 +159,45 @@ export interface ReminderItem {
   is_default: boolean;
   created_at?: string;
 }
+
+export type ScheduleFrequency = "once" | "weekly" | "monthly";
+
+export type ScheduledTxType =
+  | "income"
+  | "expense"
+  | "expense_from_saving"
+  | "saving_deposit"
+  | "transfer"
+  | "reallocate";
+
+export interface ScheduledTransactionItem {
+  id: string;
+  household_id: string;
+  tx_type: ScheduledTxType;
+  amount: number;
+  category_id: string | null;
+  source_account_id: string | null;
+  target_account_id: string | null;
+  source_goal_id: string | null;
+  target_goal_id: string | null;
+  saving_usage_status: SavingUsageStatus | null;
+  actor_member_id: string | null;
+  actor: string;
+  description: string;
+  notes: string | null;
+  frequency: ScheduleFrequency;
+  start_date: string;
+  end_date: string | null;
+  next_run_date: string;
+  last_run_date: string | null;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface ExecutedScheduleNotice {
+  id: string;
+  description: string;
+  amount: number;
+  tx_type: ScheduledTxType;
+  run_date: string;
+}

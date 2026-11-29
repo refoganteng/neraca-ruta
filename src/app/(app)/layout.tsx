@@ -8,7 +8,13 @@ import {
 import { AppShell } from "@/components/layout/app-shell";
 import AppLoading from "@/app/(app)/loading";
 import { makeDefaultReminder } from "@/lib/reminders";
-import type { AccountWithBalance, ReminderItem } from "@/types/database";
+import { getJakartaTodayISO } from "@/lib/utils";
+import type {
+  AccountWithBalance,
+  ExecutedScheduleNotice,
+  ReminderItem,
+  ScheduledTransactionItem,
+} from "@/types/database";
 
 async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   if (!isSupabaseConfigured()) {
@@ -24,14 +30,18 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
     redirect("/onboarding");
   }
 
-  // Fetch shared household reminders + Freespace balances in parallel (tiny payload)
+  // Fetch shared reminders, Freespace balances, and scheduled transactions in parallel
   let initialReminders: ReminderItem[] = [makeDefaultReminder(ctx.household.id)];
   let remindersTableReady = false;
   let freespaceAccounts: AccountWithBalance[] = [];
+  let initialSchedules: ScheduledTransactionItem[] = [];
+  let justExecutedSchedules: ExecutedScheduleNotice[] = [];
 
   try {
     const supabase = await createClient();
-    const [remRes, accRes] = await Promise.all([
+    const todayISO = getJakartaTodayISO();
+
+    const [remRes, accRes, schedRes] = await Promise.all([
       supabase
         .from("reminders")
         .select(
@@ -42,6 +52,12 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
       supabase.rpc("get_account_balances", {
         p_household_id: ctx.household.id,
       }),
+      supabase
+        .from("scheduled_transactions")
+        .select("*")
+        .eq("household_id", ctx.household.id)
+        .eq("is_active", true)
+        .order("next_run_date", { ascending: true }),
     ]);
 
     if (!remRes.error && remRes.data) {
@@ -52,6 +68,45 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
       freespaceAccounts = (accRes.data as AccountWithBalance[]).filter(
         (a) => a.type === "freespace"
       );
+    }
+    if (!schedRes.error && Array.isArray(schedRes.data)) {
+      initialSchedules = schedRes.data as ScheduledTransactionItem[];
+
+      // Only invoke atomic runner RPC if at least 1 active schedule is due today (0 extra RPCs otherwise)
+      const hasDue = initialSchedules.some((s) => s.next_run_date <= todayISO);
+      if (hasDue) {
+        const { data: execData, error: execErr } = await supabase.rpc(
+          "run_due_scheduled_transactions",
+          {
+            p_household_id: ctx.household.id,
+            p_today: todayISO,
+          }
+        );
+
+        if (!execErr && Array.isArray(execData) && execData.length > 0) {
+          justExecutedSchedules = execData as ExecutedScheduleNotice[];
+          // Refresh sidebar Freespace & remaining schedules so UI reflects executed transactions immediately
+          const [refreshedAcc, refreshedSched] = await Promise.all([
+            supabase.rpc("get_account_balances", {
+              p_household_id: ctx.household.id,
+            }),
+            supabase
+              .from("scheduled_transactions")
+              .select("*")
+              .eq("household_id", ctx.household.id)
+              .eq("is_active", true)
+              .order("next_run_date", { ascending: true }),
+          ]);
+          if (!refreshedAcc.error && Array.isArray(refreshedAcc.data)) {
+            freespaceAccounts = (refreshedAcc.data as AccountWithBalance[]).filter(
+              (a) => a.type === "freespace"
+            );
+          }
+          if (!refreshedSched.error && Array.isArray(refreshedSched.data)) {
+            initialSchedules = refreshedSched.data as ScheduledTransactionItem[];
+          }
+        }
+      }
     }
   } catch {
     // Graceful fallback if query fails
@@ -66,6 +121,8 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
       initialReminders={initialReminders}
       remindersTableReady={remindersTableReady}
       freespaceAccounts={freespaceAccounts}
+      initialSchedules={initialSchedules}
+      justExecutedSchedules={justExecutedSchedules}
     >
       {children}
     </AppShell>
