@@ -13,6 +13,7 @@ import {
   Info,
   LayoutGrid,
   LogOut,
+  Menu,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -22,6 +23,7 @@ import {
   SlidersHorizontal,
   Sun,
   Wallet,
+  X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn, FAMILY_ROLE_LABELS, formatIDR } from "@/lib/utils";
@@ -106,8 +108,18 @@ function AppShellInner({
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
   const [collapsed, setCollapsed] = React.useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const { hydrated: remindersReady, dueToday, openPopup } = useReminders();
   const dueCount = remindersReady ? dueToday.length : 0;
+
+  React.useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
 
   const totalFreespace = React.useMemo(
     () => freespaceAccounts.reduce((sum, a) => sum + Number(a.balance || 0), 0),
@@ -341,8 +353,31 @@ function AppShellInner({
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col pb-20 lg:pb-0">
         <header className="sticky top-0 z-30 h-14 lg:h-16 border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95 backdrop-blur-xs px-4 lg:px-6 flex items-center justify-between gap-3">
-          {/* Left: Mobile = NERUTA | Desktop = Collapse Sidebar Icon + Nama Ruta > Breadcrumb */}
+          {/* Left: Mobile = Burger + NERUTA | Desktop = Collapse Sidebar Icon + Nama Ruta > Breadcrumb */}
           <div className="flex items-center gap-2 min-w-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Buka menu navigasi"
+              title="Menu"
+              className="lg:hidden relative h-9 w-9 shrink-0"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+              {pendingAccessCount > 0 || dueCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute top-1.5 right-1.5 h-2 w-2 rounded-full ring-2 ring-[var(--bg-surface)]",
+                    pendingAccessCount > 0
+                      ? "bg-[var(--danger-solid)]"
+                      : "bg-[var(--saving-fill)]"
+                  )}
+                />
+              ) : null}
+            </Button>
+
             <Button
               type="button"
               variant="ghost"
@@ -386,14 +421,17 @@ function AppShellInner({
             </nav>
           </div>
 
-          {/* Right: Privacy Toggle + Scheduled Queue + Install + Switch Theme + Profile */}
+          {/* Right: Mobile = Mata + Theme + Logo Akun | Desktop = Privacy + Scheduled + Install + Theme + Profile */}
           <div className="flex items-center gap-1.5 sm:gap-2.5">
             <PrivacyToggleButton />
-            <ScheduledTopbarMenu
-              schedules={initialSchedules}
-              justExecuted={justExecutedSchedules}
-            />
-            <InstallPwaButton />
+
+            <div className="hidden lg:flex items-center gap-2">
+              <ScheduledTopbarMenu
+                schedules={initialSchedules}
+                justExecuted={justExecutedSchedules}
+              />
+              <InstallPwaButton />
+            </div>
 
             <Button
               type="button"
@@ -412,22 +450,6 @@ function AppShellInner({
                 <Moon className="h-4 w-4" aria-hidden="true" />
               )}
             </Button>
-
-            {/* Mobile: Bell shortcut to Reminder */}
-            <Link
-              href="/reminder"
-              className="lg:hidden relative inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-              aria-label="Reminder"
-              title="Reminder"
-            >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              {dueCount > 0 ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-2 right-2 h-2 w-2 rounded-full bg-[var(--saving-fill)]"
-                />
-              ) : null}
-            </Link>
 
             {/* Mobile: Google Avatar links cleanly to Pengaturan */}
             <Link
@@ -565,6 +587,195 @@ function AppShellInner({
           );
         })}
       </nav>
+
+      {/* Mobile Slide-Over Burger Drawer (Complete Menu) */}
+      {mobileMenuOpen ? (
+        <div
+          className="lg:hidden fixed inset-0 z-50 flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu navigasi lengkap"
+        >
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative z-10 flex h-full w-[280px] max-w-[85vw] flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] shadow-xl">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--border-default)] px-4 py-3.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/favicon.webp"
+                  alt="NERUTA"
+                  width={34}
+                  height={34}
+                  className="h-8 w-8 object-contain shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-bold text-[var(--text-primary)] truncate">
+                    {household.name}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)] truncate">
+                    {currentMember?.display_name || userEmail}
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Tutup menu"
+                className="h-8 w-8 shrink-0"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3 space-y-3">
+              <nav aria-label="Menu utama mobile" className="space-y-1">
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.href === "/"
+                      ? pathname === "/"
+                      : pathname.startsWith(item.href);
+                  const showPendingBadge =
+                    item.href === "/pengaturan" && pendingAccessCount > 0;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                        active
+                          ? "bg-[var(--accent-tint)] text-[var(--accent-text)]"
+                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                      )}
+                    >
+                      <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                      <span className="flex flex-1 items-center justify-between gap-2 min-w-0">
+                        <span className="truncate">{item.label}</span>
+                        {showPendingBadge ? (
+                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--danger-solid)] px-1.5 text-[10px] font-bold text-white tabular-nums privacy-keep shrink-0">
+                            {pendingAccessCount > 99 ? "99+" : pendingAccessCount}
+                          </span>
+                        ) : null}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              {/* Reminder Button */}
+              <div
+                className={cn(
+                  "flex items-center rounded-xl border transition-colors",
+                  pathname.startsWith("/reminder")
+                    ? "border-[var(--saving-fill)] bg-[var(--saving-tint)] text-[var(--saving-text)]"
+                    : "border-[var(--saving-fill)]/45 bg-[var(--saving-tint)]/80 text-[var(--saving-text)]"
+                )}
+              >
+                <Link
+                  href="/reminder"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex-1 min-w-0 flex items-center gap-2.5 px-3 py-2.5 text-sm font-semibold"
+                >
+                  <Bell className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                  <span className="flex items-center gap-2 truncate">
+                    <span className="truncate">Reminder</span>
+                    {dueCount > 0 ? (
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--saving-fill)] px-1.5 text-[10px] font-bold text-[#1F1B16] tabular-nums privacy-keep">
+                        {dueCount}
+                      </span>
+                    ) : null}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openPopup();
+                  }}
+                  aria-label="Tampilkan popup reminder"
+                  className="mr-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--saving-text)] hover:bg-[var(--saving-fill)]/20"
+                >
+                  <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              {/* Freespace Summary Card */}
+              {freespaceAccounts.length > 0 ? (
+                <Link
+                  href="/wadah"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block rounded-xl border border-[var(--accent-solid)]/30 bg-[var(--accent-tint)] p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-text)]">
+                      Freespace
+                    </span>
+                    <Wallet
+                      className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p className="mt-1 font-display text-sm font-bold tabular-nums text-[var(--accent-text)]">
+                    {formatIDR(totalFreespace)}
+                  </p>
+                  <div className="mt-2 pt-2 border-t border-[var(--accent-solid)]/20 space-y-1 max-h-28 overflow-y-auto pr-0.5">
+                    {freespaceAccounts.map((acc) => (
+                      <div
+                        key={acc.id}
+                        className="flex items-center justify-between gap-2 text-[11px]"
+                      >
+                        <span className="text-[var(--text-secondary)] truncate">
+                          {acc.name}
+                        </span>
+                        <span className="font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
+                          {formatIDR(acc.balance)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </Link>
+              ) : null}
+
+              <div className="pt-1">
+                <InstallPwaButton />
+              </div>
+            </div>
+
+            <div className="border-t border-[var(--border-default)] p-3 space-y-1">
+              <Link
+                href="/tentang"
+                onClick={() => setMobileMenuOpen(false)}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                  pathname.startsWith("/tentang")
+                    ? "bg-[var(--accent-tint)] text-[var(--accent-text)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                <Info className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                <span>Tentang NERUTA</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  void handleSignOut();
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-[var(--danger-text)] hover:bg-[var(--danger-tint)] transition-colors"
+              >
+                <LogOut className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                <span>Keluar Akun</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      ) : null}
 
       {/* Auto-triggered Monthly Reminder Popup */}
       <ReminderPopup />
