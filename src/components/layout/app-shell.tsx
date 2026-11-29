@@ -16,7 +16,6 @@ import {
   PanelLeftOpen,
   PiggyBank,
   Plus,
-  Scale,
   Settings,
   SlidersHorizontal,
   Sun,
@@ -34,6 +33,7 @@ import {
   useReminders,
 } from "@/components/reminders/reminder-provider";
 import { ScheduledTopbarMenu } from "@/components/scheduled/scheduled-topbar-menu";
+import { PrivacyToggleButton } from "@/components/layout/privacy-toggle-button";
 import type {
   AccountWithBalance,
   ExecutedScheduleNotice,
@@ -133,20 +133,36 @@ function AppShellInner({
           collapsed ? "w-[74px]" : "w-[236px]"
         )}
       >
-        <div className="h-16 px-4 flex items-center gap-2.5 border-b border-[var(--border-default)]">
-          <div className="h-8 w-8 rounded-xl bg-[var(--accent-solid)] text-white flex items-center justify-center shrink-0">
-            <Scale className="h-4 w-4" aria-hidden="true" />
-          </div>
-          {!collapsed ? (
-            <div className="min-w-0">
-              <p className="font-display text-sm font-extrabold tracking-tight text-[var(--text-primary)] truncate">
-                NERUTA
-              </p>
-              <p className="text-[11px] text-[var(--text-muted)] truncate">
-                {household.name}
-              </p>
-            </div>
-          ) : null}
+        <div
+          className={cn(
+            "h-20 flex items-center justify-center border-b border-[var(--border-default)]",
+            collapsed ? "px-2" : "px-4"
+          )}
+        >
+          <Link
+            href="/"
+            className="flex items-center justify-center min-w-0 hover:opacity-90 transition-opacity"
+          >
+            {collapsed ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src="/favicon.webp"
+                alt="NERUTA"
+                width={42}
+                height={42}
+                className="h-10 w-10 object-contain shrink-0"
+              />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src="/logo-aplikasi-sidebar.webp"
+                alt="NERUTA"
+                width={176}
+                height={64}
+                className="h-13 w-auto object-contain"
+              />
+            )}
+          </Link>
         </div>
 
         <nav className="flex-1 p-3 space-y-1">
@@ -176,9 +192,57 @@ function AppShellInner({
           })}
         </nav>
 
-        {/* Green Freespace Summary above sidebar separator */}
-        {!collapsed && freespaceAccounts.length > 0 ? (
-          <div className="px-3 pb-3">
+        {/* Yellow/Warning Reminder Button + Green Freespace Summary above sidebar separator */}
+        <div className={cn("px-3 pb-3 space-y-2.5", collapsed && "px-2")}>
+          <div
+            className={cn(
+              "relative flex items-center rounded-xl border transition-colors",
+              pathname.startsWith("/reminder")
+                ? "border-[var(--saving-fill)] bg-[var(--saving-tint)] text-[var(--saving-text)] shadow-xs"
+                : "border-[var(--saving-fill)]/45 bg-[var(--saving-tint)]/80 text-[var(--saving-text)] hover:border-[var(--saving-fill)] hover:bg-[var(--saving-tint)]",
+              collapsed && "justify-center"
+            )}
+          >
+            <Link
+              href="/reminder"
+              className={cn(
+                "flex-1 min-w-0 flex items-center gap-2.5 px-3 py-2.5 text-sm font-semibold",
+                collapsed && "justify-center px-0"
+              )}
+              title={collapsed ? "Reminder" : undefined}
+            >
+              <Bell className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              {!collapsed ? (
+                <span className="flex items-center gap-2 truncate">
+                  <span className="truncate">Reminder</span>
+                  {dueCount > 0 ? (
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--saving-fill)] px-1.5 text-[10px] font-bold text-[#1F1B16] tabular-nums privacy-keep">
+                      {dueCount}
+                    </span>
+                  ) : null}
+                </span>
+              ) : dueCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-2.5 h-2 w-2 rounded-full bg-[var(--saving-fill)]"
+                />
+              ) : null}
+            </Link>
+
+            {!collapsed ? (
+              <button
+                type="button"
+                onClick={openPopup}
+                aria-label="Tampilkan popup reminder"
+                title="Tampilkan popup reminder"
+                className="mr-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--saving-text)] hover:bg-[var(--saving-fill)]/20 transition-colors"
+              >
+                <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+
+          {!collapsed && freespaceAccounts.length > 0 ? (
             <Link
               href="/wadah"
               className="block rounded-xl border border-[var(--accent-solid)]/30 bg-[var(--accent-tint)] p-3 transition-colors hover:border-[var(--accent-solid)]/55"
@@ -211,58 +275,10 @@ function AppShellInner({
                 ))}
               </div>
             </Link>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
 
-        <div className="p-3 border-t border-[var(--border-default)] space-y-1">
-          <div
-            className={cn(
-              "relative flex items-center rounded-xl transition-colors",
-              pathname.startsWith("/reminder")
-                ? "bg-[var(--accent-tint)] text-[var(--accent-text)]"
-                : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
-              collapsed && "justify-center"
-            )}
-          >
-            <Link
-              href="/reminder"
-              className={cn(
-                "flex-1 min-w-0 flex items-center gap-3 px-3 py-2.5 text-sm font-medium",
-                collapsed && "justify-center px-0"
-              )}
-              title={collapsed ? "Reminder" : undefined}
-            >
-              <Bell className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-              {!collapsed ? (
-                <span className="flex items-center gap-2 truncate">
-                  <span className="truncate">Reminder</span>
-                  {dueCount > 0 ? (
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--saving-fill)] px-1.5 text-[10px] font-bold text-white tabular-nums">
-                      {dueCount}
-                    </span>
-                  ) : null}
-                </span>
-              ) : dueCount > 0 ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-2 right-3 h-2 w-2 rounded-full bg-[var(--saving-fill)]"
-                />
-              ) : null}
-            </Link>
-
-            {!collapsed ? (
-              <button
-                type="button"
-                onClick={openPopup}
-                aria-label="Tampilkan popup reminder"
-                title="Tampilkan popup reminder"
-                className="mr-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--accent-text)] transition-colors"
-              >
-                <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-
+        <div className="p-3 border-t border-[var(--border-default)]">
           <Link
             href="/pengaturan"
             className={cn(
@@ -306,12 +322,14 @@ function AppShellInner({
                 href="/"
                 className="flex items-center gap-2 min-w-0 hover:opacity-85 transition-opacity"
               >
-                <div className="h-7 w-7 rounded-lg bg-[var(--accent-solid)] text-white flex items-center justify-center shrink-0 lg:hidden">
-                  <Scale className="h-3.5 w-3.5" aria-hidden="true" />
-                </div>
-                <span className="font-display text-sm font-extrabold tracking-tight text-[var(--text-primary)] truncate lg:hidden">
-                  NERUTA
-                </span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo-aplikasi-sidebar.webp"
+                  alt="NERUTA"
+                  width={105}
+                  height={38}
+                  className="h-7 w-auto object-contain lg:hidden shrink-0"
+                />
                 <span className="hidden lg:inline font-display text-sm font-bold tracking-tight text-[var(--text-primary)] truncate">
                   {household.name}
                 </span>
@@ -326,8 +344,9 @@ function AppShellInner({
             </nav>
           </div>
 
-          {/* Right: Scheduled Queue + Install + Switch Theme + Profile */}
+          {/* Right: Privacy Toggle + Scheduled Queue + Install + Switch Theme + Profile */}
           <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <PrivacyToggleButton />
             <ScheduledTopbarMenu
               schedules={initialSchedules}
               justExecuted={justExecutedSchedules}
@@ -433,7 +452,12 @@ function AppShellInner({
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-6 max-w-[1400px] w-full mx-auto">
+        <main
+          className={cn(
+            "flex-1 p-4 lg:p-6 w-full mx-auto transition-[max-width] duration-200",
+            collapsed ? "max-w-full" : "max-w-[1400px]"
+          )}
+        >
           {children}
         </main>
 

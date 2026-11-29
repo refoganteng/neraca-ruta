@@ -449,7 +449,7 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
                           <span
                             key={d}
                             className={cn(
-                              "inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-md text-[11px] font-semibold tabular-nums border",
+                              "inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-md text-[11px] font-semibold tabular-nums privacy-keep border",
                               isToday && r.is_enabled
                                 ? "border-[var(--saving-fill)] bg-[var(--saving-tint)] text-[var(--saving-text)]"
                                 : "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
@@ -558,7 +558,7 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <Label>Tanggal Pengingat (Setiap Bulan)</Label>
-              <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+              <span className="text-[11px] text-[var(--text-muted)] tabular-nums privacy-keep">
                 {selectedDays.length} tanggal dipilih
               </span>
             </div>
@@ -587,7 +587,7 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
                     type="button"
                     onClick={() => toggleDay(day)}
                     className={cn(
-                      "h-8 rounded-lg border text-xs font-semibold tabular-nums transition-colors",
+                      "h-8 rounded-lg border text-xs font-semibold tabular-nums privacy-keep transition-colors",
                       active
                         ? "border-[var(--accent-solid)] bg-[var(--accent-solid)] text-white"
                         : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"

@@ -56,7 +56,6 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
         .from("scheduled_transactions")
         .select("*")
         .eq("household_id", ctx.household.id)
-        .eq("is_active", true)
         .order("next_run_date", { ascending: true }),
     ]);
 
@@ -73,7 +72,9 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
       initialSchedules = schedRes.data as ScheduledTransactionItem[];
 
       // Only invoke atomic runner RPC if at least 1 active schedule is due today (0 extra RPCs otherwise)
-      const hasDue = initialSchedules.some((s) => s.next_run_date <= todayISO);
+      const hasDue = initialSchedules.some(
+        (s) => s.is_active && s.next_run_date <= todayISO
+      );
       if (hasDue) {
         const { data: execData, error: execErr } = await supabase.rpc(
           "run_due_scheduled_transactions",

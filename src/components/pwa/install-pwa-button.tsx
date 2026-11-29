@@ -82,7 +82,7 @@ export function InstallPwaButton() {
         variant="outline"
         size="sm"
         onClick={handleInstallClick}
-        className="h-9 px-2.5 sm:px-3 gap-1.5 text-xs"
+        className="h-9 rounded-xl px-2.5 sm:px-3 gap-1.5 text-xs"
         title="Install NERUTA sebagai aplikasi shortcut di HP/Desktop"
       >
         <Download className="h-3.5 w-3.5" aria-hidden="true" />

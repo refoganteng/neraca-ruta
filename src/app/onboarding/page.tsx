@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Check, LogOut, Moon, Plus, Scale, Sun, Trash2 } from "lucide-react";
+import { Check, LogOut, Moon, Plus, Sun, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
@@ -271,20 +271,20 @@ export default function OnboardingPage() {
         {/* Header Bar */}
         <div className="px-6 sm:px-8 pt-6 pb-5 border-b border-[var(--border-default)]/70">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-xl bg-[var(--accent-solid)] text-white flex items-center justify-center shrink-0">
-                <Scale className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-display text-lg font-extrabold tracking-tight text-[var(--text-primary)] leading-none">
-                    NERUTA
-                  </span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--accent-tint)] text-[var(--accent-text)]">
-                    Setup Awal
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--text-muted)] mt-1">
+            <div className="flex items-center gap-3 min-w-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-aplikasi-sidebar.webp"
+                alt="NERUTA"
+                width={132}
+                height={48}
+                className="h-9 sm:h-10 w-auto object-contain shrink-0"
+              />
+              <div className="min-w-0">
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--accent-tint)] text-[var(--accent-text)]">
+                  Setup Awal
+                </span>
+                <p className="text-xs text-[var(--text-muted)] mt-1 truncate">
                   Atur rumah tangga, wadah, dan kategori sesuai kebutuhan Anda.
                 </p>
               </div>

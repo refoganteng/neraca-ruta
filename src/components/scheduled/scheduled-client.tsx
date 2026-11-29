@@ -597,7 +597,7 @@ export function ScheduledClient({
                 title: "Pendapatan",
                 icon: ArrowDownLeft,
                 headerClass:
-                  "bg-[#D1FAE5] dark:bg-[#123326] border-[#6EE7B7] dark:border-[#236B4B] text-[#065F46] dark:text-[#6EE7B7]",
+                  "bg-[#A7F3D0] dark:bg-[#0F3D2B] border-[#34D399] dark:border-[#1E825A] text-[#064E3B] dark:text-[#6EE7B7]",
                 emptyText: "Belum ada jadwal pendapatan.",
                 items: schedules.filter((s) => s.tx_type === "income"),
               },
@@ -606,7 +606,7 @@ export function ScheduledClient({
                 title: "Pengeluaran",
                 icon: ArrowUpRight,
                 headerClass:
-                  "bg-[#FFEDD5] dark:bg-[#3A1F14] border-[#FDBA74] dark:border-[#853D1F] text-[#9A3412] dark:text-[#FDBA74]",
+                  "bg-[#FDBA9E] dark:bg-[#472213] border-[#F08A55] dark:border-[#9E4520] text-[#7C2D12] dark:text-[#FDBA74]",
                 emptyText: "Belum ada jadwal pengeluaran.",
                 items: schedules.filter(
                   (s) =>
@@ -618,7 +618,7 @@ export function ScheduledClient({
                 title: "Tabungan & Pindah",
                 icon: PiggyBank,
                 headerClass:
-                  "bg-[#DBEAFE] dark:bg-[#172842] border-[#93C5FD] dark:border-[#2B4B7C] text-[#1E40AF] dark:text-[#93C5FD]",
+                  "bg-[#BFDBFE] dark:bg-[#152E52] border-[#60A5FA] dark:border-[#2E5FA3] text-[#1E3A8A] dark:text-[#93C5FD]",
                 emptyText: "Belum ada jadwal tabungan.",
                 items: schedules.filter(
                   (s) =>

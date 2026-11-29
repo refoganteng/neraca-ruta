@@ -50,7 +50,7 @@ export function SavingAccountsDonutChart({
         {
           data: positiveItems.map((i) => i.amount),
           backgroundColor: positiveItems.map((i) => i.color),
-          borderColor: isDark ? "#141A14" : "#FFFFFF",
+          borderColor: isDark ? "#161B16" : "#FDFBF6",
           borderWidth: 2,
           hoverOffset: 4,
         },

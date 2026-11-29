@@ -398,7 +398,7 @@ export function DashboardClient({
           {/* ROW 1: 5 Solid-Tinted KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
             {/* 1. Freespace (Leaf Green) */}
-            <Card className="min-w-0 bg-[#E3F2CE] dark:bg-[#1E3314] border-[#B6DC84] dark:border-[#396124]">
+            <Card className="min-w-0 bg-[#CFE8AE] dark:bg-[#1E3814] border-[#8CC34B] dark:border-[#4D7C0F]">
               <CardContent className="p-4 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#365314] dark:text-[#BEF264] truncate">
@@ -416,7 +416,7 @@ export function DashboardClient({
             </Card>
 
             {/* 2. Total Tabungan (Warm Amber) */}
-            <Card className="min-w-0 bg-[#FDF0C2] dark:bg-[#33290E] border-[#EACC68] dark:border-[#634E1A]">
+            <Card className="min-w-0 bg-[#FDE08D] dark:bg-[#3D2E0D] border-[#EAB308] dark:border-[#8A6414]">
               <CardContent className="p-4 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#713F12] dark:text-[#FDE047] truncate">
@@ -434,7 +434,7 @@ export function DashboardClient({
             </Card>
 
             {/* 3. Pendapatan (Emerald) */}
-            <Card className="min-w-0 bg-[#D1FAE5] dark:bg-[#113126] border-[#86E5C0] dark:border-[#1E5945]">
+            <Card className="min-w-0 bg-[#A7F3D0] dark:bg-[#0F3D2B] border-[#34D399] dark:border-[#1E825A]">
               <CardContent className="p-4 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#065F46] dark:text-[#6EE7B7] truncate">
@@ -454,7 +454,7 @@ export function DashboardClient({
             </Card>
 
             {/* 4. Pengeluaran (Terracotta) */}
-            <Card className="min-w-0 bg-[#FBDCD0] dark:bg-[#381E15] border-[#EEAD93] dark:border-[#6B3826]">
+            <Card className="min-w-0 bg-[#FDBA9E] dark:bg-[#472213] border-[#F08A55] dark:border-[#9E4520]">
               <CardContent className="p-4 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#9A3412] dark:text-[#FDBA74] truncate">
@@ -476,7 +476,7 @@ export function DashboardClient({
             </Card>
 
             {/* 5. Nabung Periode Ini (Sky Blue) */}
-            <Card className="min-w-0 sm:col-span-2 md:col-span-2 xl:col-span-1 bg-[#DBEAFE] dark:bg-[#172842] border-[#93C5FD] dark:border-[#2B4B7C]">
+            <Card className="min-w-0 sm:col-span-2 md:col-span-2 xl:col-span-1 bg-[#BFDBFE] dark:bg-[#152E52] border-[#60A5FA] dark:border-[#2E5FA3]">
               <CardContent className="p-4 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD] truncate">

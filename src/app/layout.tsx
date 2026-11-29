@@ -29,17 +29,17 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.webp", type: "image/webp" },
-      { url: "/icons/icon-192.png", type: "image/png" },
+      { url: "/favicon.webp?v=2", type: "image/webp" },
+      { url: "/icons/icon-192.png?v=2", type: "image/png" },
     ],
-    shortcut: "/favicon.webp",
-    apple: "/icons/icon-192.png",
+    shortcut: "/favicon.webp?v=2",
+    apple: "/apple-touch-icon.png?v=2",
   },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F6F7F4" },
+    { media: "(prefers-color-scheme: light)", color: "#F5EFE4" },
     { media: "(prefers-color-scheme: dark)", color: "#0E110E" },
   ],
 };
@@ -50,6 +50,10 @@ const themeInitScript = `
     var t = localStorage.getItem('neraca-theme');
     if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
       document.documentElement.classList.add('dark');
+    }
+    var p = localStorage.getItem('neruta-privacy-mode');
+    if (p !== '0') {
+      document.documentElement.classList.add('privacy-hidden');
     }
   } catch (e) {}
 })();

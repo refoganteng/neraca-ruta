@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Moon, Scale, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme-provider";
@@ -86,20 +86,16 @@ export default function LoginPage() {
 
         {/* Hero Split */}
         <div className="p-7 sm:p-10 lg:p-12 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10 items-center">
-          {/* Left: App Name & Concise Explanation */}
-          <section className="md:col-span-7 space-y-4">
-            <div className="inline-flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-[var(--accent-solid)] text-white flex items-center justify-center">
-                <Scale className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <span className="text-xs font-semibold tracking-widest uppercase text-[var(--accent-text)]">
-                Neraca Rumah Tangga
-              </span>
-            </div>
-
-            <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-none">
-              NERUTA
-            </h1>
+          {/* Left: Hero Logo & Concise Explanation */}
+          <section className="md:col-span-7 flex flex-col items-center md:items-start text-center md:text-left space-y-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-hero-login.webp"
+              alt="NERUTA - Neraca Rumah Tangga"
+              width={220}
+              height={228}
+              className="w-44 sm:w-52 h-auto object-contain select-none"
+            />
 
             <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-md">
               Catat arus kas keluarga dengan prinsip neraca seimbang. Pisahkan

@@ -1,4 +1,4 @@
-import { getJakartaDateParts } from "@/lib/utils";
+import { getJakartaDateParts, getJakartaTodayISO } from "@/lib/utils";
 import type {
   ScheduledTransactionItem,
   ScheduleFrequency,
@@ -17,6 +17,7 @@ export interface MonthlyQueueOccurrence {
   amount: number;
   tx_type: ScheduledTransactionItem["tx_type"];
   frequency: ScheduleFrequency;
+  status?: "executed" | "pending" | "upcoming";
 }
 
 function addDaysISO(iso: string, days: number): string {
@@ -67,6 +68,78 @@ export function buildCurrentMonthQueue(
           tx_type: s.tx_type,
           frequency: s.frequency,
         });
+      }
+
+      if (s.frequency === "once") break;
+      cursor =
+        s.frequency === "weekly"
+          ? addDaysISO(cursor, 7)
+          : addMonthsISO(cursor, 1);
+    }
+  }
+
+  return queue.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Builds a rolling window queue: past `pastDays` (executed via last_run_date)
+ * plus pending (next_run_date <= today) and upcoming within `futureDays`.
+ */
+export function buildRollingWindowQueue(
+  schedules: ScheduledTransactionItem[],
+  pastDays = 10,
+  futureDays = 20,
+  refDate: Date = new Date()
+): MonthlyQueueOccurrence[] {
+  const todayISO = getJakartaTodayISO(refDate);
+  const windowStart = addDaysISO(todayISO, -pastDays);
+  const windowEnd = addDaysISO(todayISO, futureDays);
+
+  const queue: MonthlyQueueOccurrence[] = [];
+  const seen = new Set<string>();
+
+  for (const s of schedules) {
+    // 1. Recently executed occurrence within pastDays
+    if (s.last_run_date && s.last_run_date >= windowStart && s.last_run_date <= todayISO) {
+      const key = `${s.id}:${s.last_run_date}:executed`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        queue.push({
+          scheduleId: s.id,
+          date: s.last_run_date,
+          description: s.description,
+          amount: s.amount,
+          tx_type: s.tx_type,
+          frequency: s.frequency,
+          status: "executed",
+        });
+      }
+    }
+
+    // 2. Active pending or upcoming occurrences up to windowEnd
+    if (!s.is_active) continue;
+    let cursor = s.next_run_date;
+    let guard = 0;
+
+    while (cursor <= windowEnd && guard < 10) {
+      guard += 1;
+      if (s.end_date && cursor > s.end_date) break;
+
+      if (cursor >= windowStart && cursor <= windowEnd) {
+        const status = cursor <= todayISO ? "pending" : "upcoming";
+        const key = `${s.id}:${cursor}:${status}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          queue.push({
+            scheduleId: s.id,
+            date: cursor,
+            description: s.description,
+            amount: s.amount,
+            tx_type: s.tx_type,
+            frequency: s.frequency,
+            status,
+          });
+        }
       }
 
       if (s.frequency === "once") break;

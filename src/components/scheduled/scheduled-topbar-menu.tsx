@@ -2,16 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarClock, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CalendarClock, CheckCircle2, Clock } from "lucide-react";
+import { cn, formatDateID, formatIDR } from "@/lib/utils";
 import {
-  cn,
-  formatDateID,
-  formatIDR,
-  getJakartaDateParts,
-  MONTHS_ID,
-} from "@/lib/utils";
-import {
-  buildCurrentMonthQueue,
+  buildRollingWindowQueue,
   SCHEDULE_FREQUENCY_LABELS,
 } from "@/lib/scheduled";
 import type {
@@ -32,13 +26,19 @@ export function ScheduledTopbarMenu({
   const [dismissedNotice, setDismissedNotice] = React.useState(false);
 
   const queue = React.useMemo(
-    () => buildCurrentMonthQueue(schedules),
+    () => buildRollingWindowQueue(schedules, 10, 20),
     [schedules]
   );
 
-  const { month, year } = getJakartaDateParts();
+  const upcomingOrPendingCount = React.useMemo(
+    () => queue.filter((q) => q.status !== "executed").length,
+    [queue]
+  );
+
   const hasNewExecuted = !dismissedNotice && justExecuted.length > 0;
-  const badgeCount = hasNewExecuted ? justExecuted.length : queue.length;
+  const badgeCount = hasNewExecuted
+    ? justExecuted.length
+    : upcomingOrPendingCount;
 
   return (
     <div
@@ -68,7 +68,7 @@ export function ScheduledTopbarMenu({
         {badgeCount > 0 ? (
           <span
             className={cn(
-              "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums",
+              "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums privacy-keep",
               hasNewExecuted
                 ? "bg-[var(--accent-solid)] text-white"
                 : "bg-[var(--bg-muted)] text-[var(--text-primary)]"
@@ -79,19 +79,19 @@ export function ScheduledTopbarMenu({
         ) : null}
       </Link>
 
-      {/* Hover Popover showing current month's queue */}
+      {/* Hover Popover: -10 days to +20 days */}
       {open ? (
-        <div className="absolute right-0 top-full pt-2 z-50 w-[300px] sm:w-[340px]">
+        <div className="absolute right-0 top-full pt-2 z-50 w-[310px] sm:w-[350px]">
           <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-lg overflow-hidden">
             <div className="px-4 py-3 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-semibold text-[var(--text-primary)]">
-                  Antrean {MONTHS_ID[month - 1]} {year}
+                  Antrean Terjadwal (-10 hr s.d. +20 hr)
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  {queue.length > 0
-                    ? `${queue.length} jadwal tersisa bulan ini`
-                    : "Tidak ada antrean tersisa bulan ini"}
+                  {upcomingOrPendingCount > 0
+                    ? `${upcomingOrPendingCount} jadwal akan datang / menunggu saldo`
+                    : "Tidak ada antrean dalam 20 hari ke depan"}
                 </p>
               </div>
               <CalendarClock
@@ -131,10 +131,10 @@ export function ScheduledTopbarMenu({
               </div>
             ) : null}
 
-            <div className="max-h-64 overflow-y-auto divide-y divide-[var(--border-default)]">
+            <div className="max-h-72 overflow-y-auto divide-y divide-[var(--border-default)]">
               {queue.length === 0 ? (
                 <p className="px-4 py-6 text-center text-xs text-[var(--text-muted)]">
-                  Belum ada antrean transaksi terjadwal tersisa di bulan ini.
+                  Belum ada transaksi terjadwal dalam 10 hari terakhir maupun 20 hari ke depan.
                 </p>
               ) : (
                 queue.map((item, idx) => {
@@ -142,18 +142,41 @@ export function ScheduledTopbarMenu({
                   const isExpense =
                     item.tx_type === "expense" ||
                     item.tx_type === "expense_from_saving";
+                  const isExecuted = item.status === "executed";
+                  const isPending = item.status === "pending";
+
                   return (
                     <div
-                      key={`${item.scheduleId}-${item.date}-${idx}`}
-                      className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[var(--bg-subtle)]/50"
+                      key={`${item.scheduleId}-${item.date}-${item.status}-${idx}`}
+                      className={cn(
+                        "px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[var(--bg-subtle)]/50",
+                        isExecuted && "opacity-65"
+                      )}
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-medium text-[var(--text-primary)] truncate">
-                          {item.description}
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          {isExecuted ? (
+                            <CheckCircle2
+                              className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"
+                              aria-label="Sudah dijalankan"
+                            />
+                          ) : isPending ? (
+                            <Clock
+                              className="h-3.5 w-3.5 text-[var(--saving-text)] shrink-0"
+                              aria-label="Menunggu saldo"
+                            />
+                          ) : null}
+                          <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                            {item.description}
+                          </p>
+                        </div>
                         <p className="text-[11px] text-[var(--text-muted)]">
                           {formatDateID(item.date)} •{" "}
-                          {SCHEDULE_FREQUENCY_LABELS[item.frequency]}
+                          {isExecuted
+                            ? "Sudah jalan"
+                            : isPending
+                              ? "Menunggu saldo"
+                              : SCHEDULE_FREQUENCY_LABELS[item.frequency]}
                         </p>
                       </div>
                       <span

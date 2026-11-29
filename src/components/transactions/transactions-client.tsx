@@ -468,7 +468,7 @@ export function TransactionsClient({
             setPage(1);
           }}
           className={cn(
-            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#D1FAE5] dark:bg-[#123326] border-[#6EE7B7] dark:border-[#236B4B]",
+            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#A7F3D0] dark:bg-[#0F3D2B] border-[#34D399] dark:border-[#1E825A]",
             activeTab === "income" && "ring-2 ring-[#047857] dark:ring-[#6EE7B7]"
           )}
         >
@@ -498,7 +498,7 @@ export function TransactionsClient({
             setPage(1);
           }}
           className={cn(
-            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#FFEDD5] dark:bg-[#3A1F14] border-[#FDBA74] dark:border-[#853D1F]",
+            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#FDBA9E] dark:bg-[#472213] border-[#F08A55] dark:border-[#9E4520]",
             activeTab === "expense" && "ring-2 ring-[#9A3412] dark:ring-[#FDBA74]"
           )}
         >
@@ -528,7 +528,7 @@ export function TransactionsClient({
             setPage(1);
           }}
           className={cn(
-            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#DBEAFE] dark:bg-[#172842] border-[#93C5FD] dark:border-[#2B4B7C]",
+            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#BFDBFE] dark:bg-[#152E52] border-[#60A5FA] dark:border-[#2E5FA3]",
             activeTab === "saving" && "ring-2 ring-[#1E40AF] dark:ring-[#93C5FD]"
           )}
         >
@@ -970,7 +970,7 @@ export function TransactionsClient({
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 Sebelumnya
               </Button>
-              <span className="text-xs font-medium text-[var(--text-primary)] tabular-nums px-2">
+              <span className="text-xs font-medium text-[var(--text-primary)] tabular-nums privacy-keep px-2">
                 Hal {page} / {totalPages}
               </span>
               <Button
