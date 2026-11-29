@@ -16,6 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { markPageSynced, needsLedgerSync } from "@/lib/mutation-sync";
 import {
   calcDeltaPercent,
   cn,
@@ -159,6 +160,7 @@ export function DashboardClient({
         ]);
 
         if (sumRes.error) throw new Error(sumRes.error.message);
+        markPageSynced("dashboard");
         const raw = sumRes.data as DashboardSummary;
         const monthlySummaries = monthlyCatResults.map(
           (r) => (r.data ?? []) as CategoryItem[]
@@ -239,6 +241,14 @@ export function DashboardClient({
     },
     [householdId]
   );
+
+  React.useEffect(() => {
+    if (!needsLedgerSync("dashboard")) return;
+    markPageSynced("dashboard");
+    void Promise.resolve().then(() => {
+      void fetchSummary(year, month, rangeMonths);
+    });
+  }, [fetchSummary, year, month, rangeMonths]);
 
   const handlePeriodChange = (nextYear: number, nextMonth: number, nextRange = rangeMonths) => {
     const effectiveRange: 6 | 12 = nextMonth === 0 ? 12 : nextRange;
@@ -692,303 +702,328 @@ export function DashboardClient({
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-              {/* Chart 1: Financial Health Gauge + Saving Accounts Donut + Goal Progress */}
-              <Card className="xl:col-span-6 min-w-0 flex flex-col">
-                <CardHeader className="pb-2">
-                  <CardTitle>Target & Status Tabungan</CardTitle>
-                  <CardDescription>
-                    Setoran bulanan per alokasi, saldo per wadah, dan progres target
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4 flex-1">
-                  {(() => {
-                    // Consistent color map per saving account across donut chart & all goal bars
-                    const uniqueSavingAccounts = Array.from(
-                      new Map([
-                        ...summary.accounts
-                          .filter((a) => a.type === "saving" && a.balance > 0)
-                          .map((a) => [a.id, a.name] as const),
-                        ...goalMatrix
-                          .filter((m) => m.amount > 0)
-                          .map((m) => [m.account_id, m.account_name] as const),
-                      ]).entries()
-                    ).sort((a, b) => a[1].localeCompare(b[1]));
+            {(() => {
+              // Consistent color map per saving account across donut chart & all goal bars
+              const uniqueSavingAccounts = Array.from(
+                new Map([
+                  ...summary.accounts
+                    .filter((a) => a.type === "saving" && a.balance > 0)
+                    .map((a) => [a.id, a.name] as const),
+                  ...goalMatrix
+                    .filter((m) => m.amount > 0)
+                    .map((m) => [m.account_id, m.account_name] as const),
+                ]).entries()
+              ).sort((a, b) => a[1].localeCompare(b[1]));
 
-                    const accColorMap = new Map(
-                      uniqueSavingAccounts.map(([id], idx) => [
-                        id,
-                        SAVING_ACCOUNT_COLORS[idx % SAVING_ACCOUNT_COLORS.length],
-                      ])
-                    );
+              const accColorMap = new Map(
+                uniqueSavingAccounts.map(([id], idx) => [
+                  id,
+                  SAVING_ACCOUNT_COLORS[idx % SAVING_ACCOUNT_COLORS.length],
+                ])
+              );
 
-                    const donutItems = summary.accounts
-                      .filter((a) => a.type === "saving" && a.balance > 0)
-                      .map((a) => ({
-                        id: a.id,
-                        name: a.name,
-                        amount: a.balance,
-                        color: accColorMap.get(a.id) ?? SAVING_ACCOUNT_COLORS[0],
-                      }));
+              const donutItems = summary.accounts
+                .filter((a) => a.type === "saving" && a.balance > 0)
+                .map((a) => ({
+                  id: a.id,
+                  name: a.name,
+                  amount: a.balance,
+                  color: accColorMap.get(a.id) ?? SAVING_ACCOUNT_COLORS[0],
+                }));
 
-                    const goalsWithMonthlyTarget = summary.goals.filter(
-                      (g) => g.monthly_target > 0
-                    );
-                    const achievedCount = goalsWithMonthlyTarget.filter(
-                      (g) => g.saved_this_month >= g.monthly_target
-                    ).length;
+              const goalsWithMonthlyTarget = summary.goals.filter(
+                (g) => g.monthly_target > 0
+              );
+              const achievedCount = goalsWithMonthlyTarget.filter(
+                (g) => g.saved_this_month >= g.monthly_target
+              ).length;
 
-                    const getGoalStatusRank = (g: (typeof summary.goals)[number]) => {
-                      const hasTarget = g.monthly_target > 0;
-                      if (hasTarget && g.saved_this_month >= g.monthly_target) return 0; // sudah tercapai
-                      if (g.saved_this_month > 0) return 1; // pending / sebagian
-                      return 2; // 0 / belum setor
-                    };
+              const getGoalStatusRank = (g: (typeof summary.goals)[number]) => {
+                const hasTarget = g.monthly_target > 0;
+                if (hasTarget && g.saved_this_month >= g.monthly_target) return 0; // sudah tercapai
+                if (g.saved_this_month > 0) return 1; // pending / sebagian
+                return 2; // 0 / belum setor
+              };
 
-                    const sortedMonthlyGoals = [...summary.goals].sort((a, b) => {
-                      const rankDiff = getGoalStatusRank(a) - getGoalStatusRank(b);
-                      if (rankDiff !== 0) return rankDiff;
-                      if (b.saved_this_month !== a.saved_this_month) {
-                        return b.saved_this_month - a.saved_this_month;
-                      }
-                      return b.monthly_target - a.monthly_target;
-                    });
+              const sortedMonthlyGoals = [...summary.goals].sort((a, b) => {
+                const rankDiff = getGoalStatusRank(a) - getGoalStatusRank(b);
+                if (rankDiff !== 0) return rankDiff;
+                if (b.saved_this_month !== a.saved_this_month) {
+                  return b.saved_this_month - a.saved_this_month;
+                }
+                return b.monthly_target - a.monthly_target;
+              });
 
-                    return (
-                      <>
-                        {/* Top Row: Monthly Saving Target Checklist (left) + Saving Accounts Donut (right) */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-[var(--text-primary)]">
-                                Setoran {MONTHS_ID[month - 1]}
-                              </span>
-                              {goalsWithMonthlyTarget.length > 0 ? (
-                                <Badge
-                                  variant={
-                                    achievedCount === goalsWithMonthlyTarget.length
-                                      ? "income"
-                                      : "saving"
-                                  }
-                                >
-                                  {achievedCount}/{goalsWithMonthlyTarget.length} tercapai
-                                </Badge>
-                              ) : null}
-                            </div>
+              return (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+                    {/* Left (5): Saving Accounts Donut + Spacious Monthly Saving Checklist */}
+                    <Card className="xl:col-span-5 min-w-0 flex flex-col">
+                      <CardHeader className="pb-2">
+                        <CardTitle>Setoran Bulanan & Saldo Wadah</CardTitle>
+                        <CardDescription>
+                          Sebaran tabungan per wadah dan status setoran bulan ini
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="space-y-5 flex-1 flex flex-col justify-between">
+                        <SavingAccountsDonutChart items={donutItems} />
 
-                            {summary.goals.length === 0 ? (
-                              <p className="text-xs text-[var(--text-muted)] py-3">
-                                Belum ada alokasi tabungan.
-                              </p>
-                            ) : (
-                              <div className="space-y-1.5 max-h-[126px] overflow-y-auto pr-1">
-                                {sortedMonthlyGoals.map((g) => {
-                                  const hasTarget = g.monthly_target > 0;
-                                  const isDone =
-                                    hasTarget && g.saved_this_month >= g.monthly_target;
-                                  const isPartial =
-                                    hasTarget &&
-                                    g.saved_this_month > 0 &&
-                                    g.saved_this_month < g.monthly_target;
-
-                                  return (
-                                    <div
-                                      key={g.id}
-                                      className="flex items-center justify-between gap-2 text-[11px]"
-                                      title={
-                                        hasTarget
-                                          ? `${g.name}: ${formatIDR(g.saved_this_month)} / target ${formatIDR(g.monthly_target)}`
-                                          : `${g.name}: ${formatIDR(g.saved_this_month)} (tanpa target bulanan)`
-                                      }
-                                    >
-                                      <span className="inline-flex items-center gap-1.5 min-w-0">
-                                        {isDone ? (
-                                          <CheckCircle2
-                                            className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"
-                                            aria-label="Target bulanan tercapai"
-                                          />
-                                        ) : isPartial ? (
-                                          <Clock
-                                            className="h-3.5 w-3.5 text-[var(--saving-text)] shrink-0"
-                                            aria-label="Baru sebagian"
-                                          />
-                                        ) : (
-                                          <Circle
-                                            className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0"
-                                            aria-label="Belum setor"
-                                          />
-                                        )}
-                                        <span
-                                          className={cn(
-                                            "truncate",
-                                            isDone
-                                              ? "font-medium text-[var(--text-primary)]"
-                                              : "text-[var(--text-secondary)]"
-                                          )}
-                                        >
-                                          {g.name}
-                                        </span>
-                                      </span>
-                                      <span
-                                        className={cn(
-                                          "tabular-nums shrink-0 font-semibold",
-                                          isDone
-                                            ? "text-[var(--accent-text)]"
-                                            : isPartial
-                                              ? "text-[var(--saving-text)]"
-                                              : "text-[var(--text-muted)]"
-                                        )}
-                                      >
-                                        {hasTarget
-                                          ? `${formatIDR(g.saved_this_month, true)} / ${formatIDR(g.monthly_target, true)}`
-                                          : formatIDR(g.saved_this_month, true)}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
+                        <div className="space-y-2.5 pt-4 border-t border-[var(--border-default)] flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[var(--text-primary)]">
+                              Setoran {MONTHS_ID[month - 1]}
+                            </span>
+                            {goalsWithMonthlyTarget.length > 0 ? (
+                              <Badge
+                                variant={
+                                  achievedCount === goalsWithMonthlyTarget.length
+                                    ? "income"
+                                    : "saving"
+                                }
+                              >
+                                {achievedCount}/{goalsWithMonthlyTarget.length} tercapai
+                              </Badge>
+                            ) : null}
                           </div>
-                          <div className="sm:border-l sm:border-[var(--border-default)] sm:pl-4">
-                            <SavingAccountsDonutChart items={donutItems} />
-                          </div>
-                        </div>
 
-                        <div className="space-y-3 pt-3 border-t border-[var(--border-default)]">
                           {summary.goals.length === 0 ? (
-                            <p className="text-xs text-[var(--text-muted)] text-center py-3">
+                            <p className="text-xs text-[var(--text-muted)] py-3">
                               Belum ada alokasi tabungan.
                             </p>
                           ) : (
-                            summary.goals.slice(0, 5).map((g) => {
-                              const pct =
-                                g.target_amount > 0
-                                  ? Math.min(
-                                      100,
-                                      Math.round((g.current_amount / g.target_amount) * 100)
-                                    )
-                                  : 0;
-                              const slices = goalMatrix
-                                .filter((m) => m.goal_id === g.id && m.amount > 0)
-                                .sort((a, b) => b.amount - a.amount);
-                              const totalSliceAmt = slices.reduce(
-                                (s, x) => s + x.amount,
-                                0
-                              );
+                            <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
+                              {sortedMonthlyGoals.map((g) => {
+                                const hasTarget = g.monthly_target > 0;
+                                const isDone =
+                                  hasTarget && g.saved_this_month >= g.monthly_target;
+                                const isPartial =
+                                  hasTarget &&
+                                  g.saved_this_month > 0 &&
+                                  g.saved_this_month < g.monthly_target;
 
-                              return (
-                                <div key={g.id} className="space-y-1">
-                                  <div className="flex items-center justify-between gap-2 text-xs">
-                                    <span className="font-medium text-[var(--text-primary)] flex items-center gap-1.5 truncate">
-                                      {g.name}
-                                      {g.is_saved_this_month ? (
+                                return (
+                                  <div
+                                    key={g.id}
+                                    className="flex items-center justify-between gap-3 rounded-lg bg-[var(--bg-subtle)]/55 px-2.5 py-2 text-xs"
+                                    title={
+                                      hasTarget
+                                        ? `${g.name}: ${formatIDR(g.saved_this_month)} / target ${formatIDR(g.monthly_target)}`
+                                        : `${g.name}: ${formatIDR(g.saved_this_month)} (tanpa target bulanan)`
+                                    }
+                                  >
+                                    <span className="inline-flex items-center gap-2 min-w-0">
+                                      {isDone ? (
                                         <CheckCircle2
-                                          className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"
-                                          aria-label="Sudah nabung bulan ini"
+                                          className="h-4 w-4 text-[var(--accent-text)] shrink-0"
+                                          aria-label="Target bulanan tercapai"
                                         />
-                                      ) : null}
-                                    </span>
-                                    <span className="text-[var(--text-secondary)] tabular-nums shrink-0">
-                                      {formatIDR(g.current_amount, true)} /{" "}
-                                      {formatIDR(g.target_amount, true)}
-                                    </span>
-                                  </div>
-
-                                  {/* Stacked progress bar by saving account */}
-                                  <div className="h-2.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden flex">
-                                    {slices.length > 0 && totalSliceAmt > 0 ? (
-                                      slices.map((sl) => {
-                                        const segWidth =
-                                          (sl.amount / totalSliceAmt) * pct;
-                                        return (
-                                          <div
-                                            key={sl.account_id}
-                                            style={{
-                                              width: `${segWidth}%`,
-                                              backgroundColor:
-                                                accColorMap.get(sl.account_id) ??
-                                                "#7CB518",
-                                            }}
-                                            className="h-full first:rounded-l-full last:rounded-r-full border-r border-[var(--bg-surface)]/60 last:border-r-0"
-                                            title={`${sl.account_name}: ${formatIDR(sl.amount)}`}
-                                          />
-                                        );
-                                      })
-                                    ) : (
-                                      <div
-                                        className="h-full rounded-full bg-[var(--accent-fill)]"
-                                        style={{ width: `${pct}%` }}
-                                      />
-                                    )}
-                                  </div>
-
-                                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-                                    <span>
-                                      {estimateMonthsRemaining(
-                                        g.current_amount,
-                                        g.target_amount,
-                                        g.monthly_target
+                                      ) : isPartial ? (
+                                        <Clock
+                                          className="h-4 w-4 text-[var(--saving-text)] shrink-0"
+                                          aria-label="Baru sebagian"
+                                        />
+                                      ) : (
+                                        <Circle
+                                          className="h-4 w-4 text-[var(--text-muted)] shrink-0"
+                                          aria-label="Belum setor"
+                                        />
                                       )}
-                                    </span>
-                                    {slices.length > 0 ? (
-                                      <span className="truncate text-right tabular-nums">
-                                        {slices
-                                          .map(
-                                            (sl) =>
-                                              `${sl.account_name} ${formatIDR(sl.amount, true)}`
-                                          )
-                                          .join(" • ")}
+                                      <span
+                                        className={cn(
+                                          "truncate",
+                                          isDone
+                                            ? "font-medium text-[var(--text-primary)]"
+                                            : "text-[var(--text-secondary)]"
+                                        )}
+                                      >
+                                        {g.name}
                                       </span>
-                                    ) : null}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        "tabular-nums shrink-0 font-semibold text-xs",
+                                        isDone
+                                          ? "text-[var(--accent-text)]"
+                                          : isPartial
+                                            ? "text-[var(--saving-text)]"
+                                            : "text-[var(--text-muted)]"
+                                      )}
+                                    >
+                                      {hasTarget
+                                        ? `${formatIDR(g.saved_this_month, true)} / ${formatIDR(g.monthly_target, true)}`
+                                        : formatIDR(g.saved_this_month, true)}
+                                    </span>
                                   </div>
-                                </div>
-                              );
-                            })
+                                );
+                              })}
+                            </div>
                           )}
                         </div>
-                      </>
-                    );
-                  })()}
-                </CardContent>
-              </Card>
+                      </CardContent>
+                    </Card>
 
-              {/* Chart 2: Cumulative Savings Combo Chart (Non-stacked + Filter Alokasi + Last Month Label) */}
-              <Card className="xl:col-span-6 min-w-0 flex flex-col">
-                <CardHeader className="flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
-                  <div>
-                    <CardTitle>Kumulatif Tabungan per Bulan</CardTitle>
-                    <CardDescription>
-                      Progres kumulatif 12 bulan terakhir berdasarkan alokasi
-                    </CardDescription>
+                    {/* Right (7): Cumulative Savings Combo Chart */}
+                    <Card className="xl:col-span-7 min-w-0 flex flex-col">
+                      <CardHeader className="flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
+                        <div>
+                          <CardTitle>Kumulatif Tabungan per Bulan</CardTitle>
+                          <CardDescription>
+                            Progres kumulatif 12 bulan terakhir berdasarkan alokasi
+                          </CardDescription>
+                        </div>
+                        <ShadcnSelect
+                          value={savingFilterGoalId}
+                          onValueChange={setSavingFilterGoalId}
+                        >
+                          <SelectTrigger
+                            aria-label="Filter alokasi tabungan"
+                            className="w-full sm:w-[220px] h-9 text-xs"
+                          >
+                            <SelectValue placeholder="Semua Alokasi" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Semua Alokasi</SelectItem>
+                            {cumulativeSavings.allocations.map((a) => (
+                              <SelectItem key={a.id} value={a.id}>
+                                {a.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </ShadcnSelect>
+                      </CardHeader>
+                      <CardContent className="flex-1 flex flex-col">
+                        <SavingCumulativeChart
+                          data={cumulativeSavings}
+                          selectedGoalId={savingFilterGoalId}
+                        />
+                      </CardContent>
+                    </Card>
                   </div>
-                  <ShadcnSelect
-                    value={savingFilterGoalId}
-                    onValueChange={setSavingFilterGoalId}
-                  >
-                    <SelectTrigger
-                      aria-label="Filter alokasi tabungan"
-                      className="w-full sm:w-[220px] h-9 text-xs"
-                    >
-                      <SelectValue placeholder="Semua Alokasi" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Semua Alokasi</SelectItem>
-                      {cumulativeSavings.allocations.map((a) => (
-                        <SelectItem key={a.id} value={a.id}>
-                          {a.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </ShadcnSelect>
-                </CardHeader>
-                <CardContent className="flex-1 flex flex-col">
-                  <SavingCumulativeChart
-                    data={cumulativeSavings}
-                    selectedGoalId={savingFilterGoalId}
-                  />
-                </CardContent>
-              </Card>
-            </div>
+
+                  {/* Full-width Bottom Card: Stacked Goal Progress Bars */}
+                  <Card>
+                    <CardHeader className="flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0 pb-3">
+                      <div>
+                        <CardTitle>Progres Target per Alokasi</CardTitle>
+                        <CardDescription>
+                          Pencapaian saldo terhadap target akhir dan komposisi wadah tabungan
+                        </CardDescription>
+                      </div>
+                      {uniqueSavingAccounts.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+                          {uniqueSavingAccounts.map(([accId, accName]) => (
+                            <span
+                              key={accId}
+                              className="inline-flex items-center gap-1.5"
+                            >
+                              <span
+                                className="h-2.5 w-2.5 rounded-xs shrink-0"
+                                style={{ backgroundColor: accColorMap.get(accId) }}
+                              />
+                              <span>{accName}</span>
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </CardHeader>
+                    <CardContent>
+                      {summary.goals.length === 0 ? (
+                        <p className="text-xs text-[var(--text-muted)] text-center py-4">
+                          Belum ada alokasi tabungan.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                          {summary.goals.map((g) => {
+                            const pct =
+                              g.target_amount > 0
+                                ? Math.min(
+                                    100,
+                                    Math.round((g.current_amount / g.target_amount) * 100)
+                                  )
+                                : 0;
+                            const slices = goalMatrix
+                              .filter((m) => m.goal_id === g.id && m.amount > 0)
+                              .sort((a, b) => b.amount - a.amount);
+                            const totalSliceAmt = slices.reduce(
+                              (s, x) => s + x.amount,
+                              0
+                            );
+
+                            return (
+                              <div key={g.id} className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <span className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5 truncate">
+                                    {g.name}
+                                    {g.is_saved_this_month ? (
+                                      <CheckCircle2
+                                        className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"
+                                        aria-label="Sudah nabung bulan ini"
+                                      />
+                                    ) : null}
+                                  </span>
+                                  <span className="text-[var(--text-secondary)] tabular-nums shrink-0">
+                                    {formatIDR(g.current_amount, true)} /{" "}
+                                    {formatIDR(g.target_amount, true)}
+                                  </span>
+                                </div>
+
+                                {/* Stacked progress bar by saving account */}
+                                <div className="h-2.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden flex">
+                                  {slices.length > 0 && totalSliceAmt > 0 ? (
+                                    slices.map((sl) => {
+                                      const segWidth =
+                                        (sl.amount / totalSliceAmt) * pct;
+                                      return (
+                                        <div
+                                          key={sl.account_id}
+                                          style={{
+                                            width: `${segWidth}%`,
+                                            backgroundColor:
+                                              accColorMap.get(sl.account_id) ??
+                                              "#7CB518",
+                                          }}
+                                          className="h-full first:rounded-l-full last:rounded-r-full border-r border-[var(--bg-surface)]/60 last:border-r-0"
+                                          title={`${sl.account_name}: ${formatIDR(sl.amount)}`}
+                                        />
+                                      );
+                                    })
+                                  ) : (
+                                    <div
+                                      className="h-full rounded-full bg-[var(--accent-fill)]"
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  )}
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                                  <span>
+                                    {estimateMonthsRemaining(
+                                      g.current_amount,
+                                      g.target_amount,
+                                      g.monthly_target
+                                    )}
+                                  </span>
+                                  {slices.length > 0 ? (
+                                    <span className="truncate text-right tabular-nums">
+                                      {slices
+                                        .map(
+                                          (sl) =>
+                                            `${sl.account_name} ${formatIDR(sl.amount, true)}`
+                                        )
+                                        .join(" • ")}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+              );
+            })()}
           </section>
 
           {/* ROW 5: SECTION KHUSUS PENGELUARAN (Analisis Semua Kategori [4] + Tren Line Chart + Filter Kategori [8]) */}

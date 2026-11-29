@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Archive, CheckCircle2, Pencil, Plus, Scale, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { markLedgerMutated, markPageSynced, needsLedgerSync } from "@/lib/mutation-sync";
 import { formatGrams, formatIDR, getJakartaTodayISO } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,13 +53,22 @@ export function AccountsClient({
   const [saving, setSaving] = React.useState(false);
   const [feedback, setFeedback] = React.useState<string | null>(null);
 
-  const reloadAccounts = async () => {
+  const reloadAccounts = React.useCallback(async () => {
     const supabase = createClient();
     const { data } = await supabase.rpc("get_account_balances", {
       p_household_id: householdId,
     });
+    markPageSynced("wadah");
     if (data) setAccounts(data as AccountWithBalance[]);
-  };
+  }, [householdId]);
+
+  React.useEffect(() => {
+    if (!needsLedgerSync("wadah")) return;
+    markPageSynced("wadah");
+    void Promise.resolve().then(() => {
+      void reloadAccounts();
+    });
+  }, [reloadAccounts]);
 
   const openCreateModal = () => {
     setEditingAccount(null);
@@ -102,6 +112,7 @@ export function AccountsClient({
       setNewName("");
       setEditingAccount(null);
       setAddOpen(false);
+      markLedgerMutated();
       reloadAccounts();
     }
   };
@@ -118,6 +129,7 @@ export function AccountsClient({
     setSaving(false);
     setAddOpen(false);
     setEditingAccount(null);
+    markLedgerMutated();
     reloadAccounts();
   };
 
@@ -212,6 +224,7 @@ export function AccountsClient({
 
       setRealInputs((prev) => ({ ...prev, [acc.id]: "" }));
       setFeedback(`Wadah "${acc.name}" berhasil direkonsiliasi ke ${formatIDR(realBalance)}.`);
+      markLedgerMutated();
       await reloadAccounts();
     } finally {
       setSaving(false);

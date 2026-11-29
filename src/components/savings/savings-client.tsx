@@ -11,6 +11,7 @@ import {
   Plus,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { markLedgerMutated, markPageSynced, needsLedgerSync } from "@/lib/mutation-sync";
 import { estimateMonthsRemaining, formatGrams, formatIDR } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -69,15 +70,24 @@ export function SavingsClient({
   const [monthlyTarget, setMonthlyTarget] = React.useState("");
   const [saving, setSaving] = React.useState(false);
 
-  const reloadAll = async () => {
+  const reloadAll = React.useCallback(async () => {
     const supabase = createClient();
     const [{ data: g }, { data: m }] = await Promise.all([
       supabase.rpc("get_goal_balances", { p_household_id: householdId }),
       supabase.rpc("get_goal_account_matrix", { p_household_id: householdId }),
     ]);
+    markPageSynced("tabungan");
     if (g) setGoals(g as GoalWithBalance[]);
     if (m) setMatrix(m as MatrixRow[]);
-  };
+  }, [householdId]);
+
+  React.useEffect(() => {
+    if (!needsLedgerSync("tabungan")) return;
+    markPageSynced("tabungan");
+    void Promise.resolve().then(() => {
+      void reloadAll();
+    });
+  }, [reloadAll]);
 
   const openCreateModal = () => {
     setEditingGoal(null);
@@ -119,6 +129,7 @@ export function SavingsClient({
     if (!error) {
       setGoalModalOpen(false);
       setEditingGoal(null);
+      markLedgerMutated();
       reloadAll();
     }
   };
@@ -135,6 +146,7 @@ export function SavingsClient({
     setSaving(false);
     setGoalModalOpen(false);
     setEditingGoal(null);
+    markLedgerMutated();
     reloadAll();
   };
 

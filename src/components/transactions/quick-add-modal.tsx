@@ -10,6 +10,7 @@ import {
   PiggyBank,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { markLedgerMutated } from "@/lib/mutation-sync";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
@@ -459,6 +460,7 @@ function QuickAddModalInner({
           : await supabase.from("transactions").insert(payload);
       if (error) throw new Error(error.message);
 
+      markLedgerMutated();
       onSaved();
       router.refresh();
       onClose();

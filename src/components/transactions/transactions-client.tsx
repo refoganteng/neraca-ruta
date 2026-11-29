@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { markLedgerMutated } from "@/lib/mutation-sync";
 import {
   cn,
   formatDateID,
@@ -236,6 +237,7 @@ export function TransactionsClient({
       setErrorMsg(error.message);
       return;
     }
+    markLedgerMutated();
     triggerReload();
     router.refresh();
   };

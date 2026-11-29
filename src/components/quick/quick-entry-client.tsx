@@ -13,6 +13,7 @@ import {
   PiggyBank,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { markLedgerMutated } from "@/lib/mutation-sync";
 import {
   cn,
   FAMILY_ROLE_LABELS,
@@ -278,6 +279,7 @@ export function QuickEntryClient({
 
       const { error } = await supabase.from("transactions").insert(payload);
       if (error) throw new Error(error.message);
+      markLedgerMutated();
       router.refresh();
 
       // Update local monthly summary immediately

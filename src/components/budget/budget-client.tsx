@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Archive, Pencil, Plus, Save } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { markLedgerMutated, markPageSynced, needsLedgerSync } from "@/lib/mutation-sync";
 import { cn, formatIDR, MONTHS_ID } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,15 +44,27 @@ export function BudgetClient({
   const [newBudget, setNewBudget] = React.useState("0");
   const [savingId, setSavingId] = React.useState<string | null>(null);
 
-  const reload = async (y = year, m = month) => {
-    const supabase = createClient();
-    const { data } = await supabase.rpc("get_category_budget_summary", {
-      p_household_id: householdId,
-      p_year: y,
-      p_month: m,
+  const reload = React.useCallback(
+    async (y = year, m = month) => {
+      const supabase = createClient();
+      const { data } = await supabase.rpc("get_category_budget_summary", {
+        p_household_id: householdId,
+        p_year: y,
+        p_month: m,
+      });
+      markPageSynced("budget");
+      if (data) setCategories(data as CategoryItem[]);
+    },
+    [householdId, year, month]
+  );
+
+  React.useEffect(() => {
+    if (!needsLedgerSync("budget")) return;
+    markPageSynced("budget");
+    void Promise.resolve().then(() => {
+      void reload();
     });
-    if (data) setCategories(data as CategoryItem[]);
-  };
+  }, [reload]);
 
   const handleSaveBudget = async (cat: CategoryItem) => {
     const raw = draftBudgets[cat.id];
@@ -69,6 +82,7 @@ export function BudgetClient({
       delete next[cat.id];
       return next;
     });
+    markLedgerMutated();
     reload();
   };
 
@@ -110,6 +124,7 @@ export function BudgetClient({
     setNewName("");
     setNewBudget("0");
     setAddOpen(false);
+    markLedgerMutated();
     reload();
   };
 
@@ -124,6 +139,7 @@ export function BudgetClient({
     setSavingId(null);
     setAddOpen(false);
     setEditingCat(null);
+    markLedgerMutated();
     reload();
   };
 
