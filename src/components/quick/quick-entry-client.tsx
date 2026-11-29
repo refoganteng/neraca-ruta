@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { markLedgerMutated } from "@/lib/mutation-sync";
+import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
 import {
   cn,
   FAMILY_ROLE_LABELS,
@@ -127,6 +128,7 @@ export function QuickEntryClient({
     [accounts, targetAccountId]
   );
   const router = useRouter();
+  const { encryptField } = useHouseholdCrypto();
   const isExpenseFromSaving =
     tab === "expense" && selectedSourceAccount?.type === "saving";
   const isGoldTransaction =
@@ -212,6 +214,7 @@ export function QuickEntryClient({
       const gramNum = parseFloat(goldGrams.replace(",", "."));
       const notes =
         isGoldTransaction && gramNum > 0 ? `[gram:${gramNum}]` : null;
+      const encryptedDesc = await encryptField(description.trim());
 
       let payload: Record<string, unknown> = {
         household_id: householdId,
@@ -220,7 +223,7 @@ export function QuickEntryClient({
         actor_member_id: chosenMember ? chosenMember.id : null,
         actor: chosenMember ? chosenMember.display_name : "Bersama",
         created_by: user?.id ?? null,
-        description: description.trim(),
+        description: encryptedDesc,
         notes,
       };
 

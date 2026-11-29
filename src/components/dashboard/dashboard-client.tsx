@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { markPageSynced, needsLedgerSync } from "@/lib/mutation-sync";
+import { DecryptedText } from "@/components/crypto/crypto-provider";
 import {
   calcDeltaPercent,
   cn,
@@ -1229,7 +1230,7 @@ export function DashboardClient({
                       >
                         <div className="min-w-0 space-y-0.5">
                           <p className="text-xs font-medium text-[var(--text-primary)] truncate">
-                            {tx.description}
+                            <DecryptedText value={tx.description} />
                           </p>
                           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
                             <span>{formatDateID(tx.date)}</span>

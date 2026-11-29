@@ -8,6 +8,7 @@ import {
   buildRollingWindowQueue,
   SCHEDULE_FREQUENCY_LABELS,
 } from "@/lib/scheduled";
+import { DecryptedText } from "@/components/crypto/crypto-provider";
 import type {
   ExecutedScheduleNotice,
   ScheduledTransactionItem,
@@ -121,7 +122,7 @@ export function ScheduledTopbarMenu({
                     className="flex items-center justify-between gap-2 text-[11px]"
                   >
                     <span className="text-[var(--text-primary)] truncate">
-                      {ex.description}
+                      <DecryptedText value={ex.description} />
                     </span>
                     <span className="font-semibold tabular-nums text-[var(--accent-text)] shrink-0">
                       {formatIDR(ex.amount, true)}
@@ -167,7 +168,7 @@ export function ScheduledTopbarMenu({
                             />
                           ) : null}
                           <p className="text-xs font-medium text-[var(--text-primary)] truncate">
-                            {item.description}
+                            <DecryptedText value={item.description} />
                           </p>
                         </div>
                         <p className="text-[11px] text-[var(--text-muted)]">

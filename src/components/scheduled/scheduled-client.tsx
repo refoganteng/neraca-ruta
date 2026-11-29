@@ -49,6 +49,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { DecryptedText, useHouseholdCrypto } from "@/components/crypto/crypto-provider";
+import { isEncryptedText } from "@/lib/crypto";
 import type {
   AccountWithBalance,
   CategoryItem,
@@ -84,6 +86,7 @@ export function ScheduledClient({
   tableReady,
 }: ScheduledClientProps) {
   const router = useRouter();
+  const { encryptField, decryptField } = useHouseholdCrypto();
   const [schedules, setSchedules] =
     React.useState<ScheduledTransactionItem[]>(initialSchedules);
   const [modalOpen, setModalOpen] = React.useState(false);
@@ -251,6 +254,13 @@ export function ScheduledClient({
     setEndDate(item.end_date ?? "");
     setFormError(null);
     setModalOpen(true);
+
+    if (isEncryptedText(item.description)) {
+      void decryptField(item.description).then((plain) => setDescription(plain));
+    }
+    if (isEncryptedText(item.notes)) {
+      void decryptField(item.notes).then((plain) => setNotes(plain));
+    }
   };
 
   const reloadSchedules = async () => {
@@ -373,6 +383,10 @@ export function ScheduledClient({
           ? editing.next_run_date
           : startDate;
 
+      const encryptedDesc = await encryptField(description.trim());
+      const trimmedNotes = notes.trim();
+      const encryptedNotes = trimmedNotes ? await encryptField(trimmedNotes) : null;
+
       const payload = {
         household_id: householdId,
         tx_type: txType,
@@ -385,8 +399,8 @@ export function ScheduledClient({
         saving_usage_status: usage,
         actor_member_id: actorMemberId,
         actor: actorName,
-        description: description.trim(),
-        notes: notes.trim() || null,
+        description: encryptedDesc,
+        notes: encryptedNotes,
         frequency,
         start_date: startDate,
         end_date: effectiveEndDate,
@@ -783,7 +797,7 @@ export function ScheduledClient({
                             {/* Title & Amount */}
                             <div className="space-y-0.5">
                               <h2 className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                                {s.description}
+                                <DecryptedText value={s.description} />
                               </h2>
                               <p
                                 className={cn(

@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { markLedgerMutated } from "@/lib/mutation-sync";
+import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
+import { isEncryptedText } from "@/lib/crypto";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
@@ -100,6 +102,7 @@ function QuickAddModalInner({
   onSaved,
 }: QuickAddModalProps) {
   const router = useRouter();
+  const { encryptField, decryptField } = useHouseholdCrypto();
   const isEdit = Boolean(initialTransaction);
   const isSpecialEdit = Boolean(
     initialTransaction && SPECIAL_TX_TYPES.has(initialTransaction.type)
@@ -209,6 +212,26 @@ function QuickAddModalInner({
 
   const [saving, setSaving] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  // Decrypt initial description & notes if editing an encrypted transaction
+  React.useEffect(() => {
+    if (!initialTransaction) return;
+    let active = true;
+    async function hydrateDecrypted() {
+      if (isEncryptedText(initialTransaction?.description)) {
+        const plainDesc = await decryptField(initialTransaction?.description);
+        if (active) setDescription(plainDesc);
+      }
+      if (isEncryptedText(parsedNotes.cleanNotes)) {
+        const plainNote = await decryptField(parsedNotes.cleanNotes);
+        if (active) setNotes(plainNote);
+      }
+    }
+    void hydrateDecrypted();
+    return () => {
+      active = false;
+    };
+  }, [initialTransaction, parsedNotes.cleanNotes, decryptField]);
 
   const selectedSourceAccount = React.useMemo(
     () => accounts.find((a) => a.id === sourceAccountId),
@@ -336,10 +359,13 @@ function QuickAddModalInner({
       const actorName = chosenMember ? chosenMember.display_name : "Bersama";
 
       const gramNum = parseFloat(goldGrams.replace(",", "."));
+      const encryptedDesc = await encryptField(description.trim());
+      const trimmedNotes = notes.trim();
+      const encryptedNotes = trimmedNotes ? await encryptField(trimmedNotes) : "";
       const formattedNotes =
         isGoldTransaction && gramNum > 0
-          ? `[gram:${gramNum}] ${notes.trim()}`.trim()
-          : notes.trim() || null;
+          ? `[gram:${gramNum}] ${encryptedNotes}`.trim()
+          : encryptedNotes || null;
 
       const effectiveAmount =
         isSpecialEdit && initialTransaction && initialTransaction.amount < 0
@@ -352,7 +378,7 @@ function QuickAddModalInner({
         amount: effectiveAmount,
         actor_member_id: actorMemberId,
         actor: actorName,
-        description: description.trim(),
+        description: encryptedDesc,
         notes: formattedNotes,
         category_id: null,
         source_account_id: null,

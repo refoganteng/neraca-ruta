@@ -47,12 +47,13 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   let freespaceAccounts: AccountWithBalance[] = [];
   let initialSchedules: ScheduledTransactionItem[] = [];
   let justExecutedSchedules: ExecutedScheduleNotice[] = [];
+  let isSuperAdmin = false;
 
   try {
     const supabase = await createClient();
     const todayISO = getJakartaTodayISO();
 
-    const [remRes, accRes, schedRes] = await Promise.all([
+    const [remRes, accRes, schedRes, superRes] = await Promise.all([
       supabase
         .from("reminders")
         .select(
@@ -68,7 +69,12 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
         .select("*")
         .eq("household_id", ctx.household.id)
         .order("next_run_date", { ascending: true }),
+      supabase.rpc("is_super_admin"),
     ]);
+
+    if (!superRes.error && superRes.data === true) {
+      isSuperAdmin = true;
+    }
 
     if (!remRes.error && remRes.data) {
       remindersTableReady = true;
@@ -135,6 +141,7 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
       freespaceAccounts={freespaceAccounts}
       initialSchedules={initialSchedules}
       justExecutedSchedules={justExecutedSchedules}
+      isSuperAdmin={isSuperAdmin}
     >
       {children}
     </AppShell>

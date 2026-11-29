@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
+  KeyRound,
   LogOut,
   RefreshCw,
   Shield,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn, FAMILY_ROLE_LABELS, formatDateID } from "@/lib/utils";
+import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { InstallPwaButton } from "@/components/pwa/install-pwa-button";
@@ -50,6 +52,8 @@ export function SettingsClient({
   initialAccessRequests = [],
 }: SettingsClientProps) {
   const router = useRouter();
+  const { hasKey, setPassphrase, clearPassphrase } = useHouseholdCrypto();
+  const [e2eeInput, setE2eeInput] = React.useState("");
   const isAdmin = currentMember?.access_role === "admin";
   const [hhName, setHhName] = React.useState(household.name);
   const [members, setMembers] = React.useState<HouseholdMember[]>(initialMembers);
@@ -411,6 +415,73 @@ export function SettingsClient({
           )}
         </CardContent>
       </Card>
+
+      {/* E2EE Family Privacy Key (for non-super-admin households) */}
+      {!isSuperAdmin ? (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                Kunci Privasi Keluarga (Enkripsi E2EE)
+              </CardTitle>
+              <Badge variant={hasKey ? "income" : "neutral"}>
+                {hasKey ? "Aktif di Perangkat Ini" : "Belum Diatur"}
+              </Badge>
+            </div>
+            <CardDescription>
+              Jika diaktifkan, deskripsi dan catatan transaksi baru dienkripsi AES-256-GCM langsung di browser Anda sebelum dikirim ke database. Kunci hanya disimpan di perangkat keluarga dan tidak pernah dikirim ke server.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!e2eeInput.trim()) return;
+                setPassphrase(e2eeInput.trim());
+                setE2eeInput("");
+                setMessage(
+                  "Kunci Privasi Keluarga aktif di perangkat ini. Gunakan kunci yang sama di perangkat anggota keluarga lain agar teks terdekripsi."
+                );
+              }}
+              className="flex flex-col sm:flex-row gap-2.5"
+            >
+              <Input
+                type="password"
+                aria-label="Kunci Privasi Keluarga"
+                placeholder={
+                  hasKey
+                    ? "Ganti kunci privasi keluarga..."
+                    : "Masukkan PIN / frasa sandi keluarga (min. 4 karakter)"
+                }
+                minLength={4}
+                value={e2eeInput}
+                onChange={(e) => setE2eeInput(e.target.value)}
+                className="flex-1"
+              />
+              <Button type="submit" disabled={e2eeInput.trim().length < 4}>
+                {hasKey ? "Perbarui Kunci" : "Aktifkan Enkripsi"}
+              </Button>
+              {hasKey ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    clearPassphrase();
+                    setMessage("Kunci Privasi dihapus dari perangkat ini.");
+                  }}
+                  className="text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-tint)]"
+                >
+                  Nonaktifkan
+                </Button>
+              ) : null}
+            </form>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Catatan penting: simpan kunci ini bersama pasangan/anggota keluarga Anda. Karena bersifat zero-knowledge, admin server tidak dapat melihat maupun mereset kunci Anda.
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* Mobile-friendly Install App & Logout card */}
       <Card>

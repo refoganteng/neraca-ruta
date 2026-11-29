@@ -9,6 +9,8 @@ import {
   BellRing,
   CalendarClock,
   ChevronRight,
+  FileDown,
+  Info,
   LayoutGrid,
   LogOut,
   Moon,
@@ -34,6 +36,7 @@ import {
 } from "@/components/reminders/reminder-provider";
 import { ScheduledTopbarMenu } from "@/components/scheduled/scheduled-topbar-menu";
 import { PrivacyToggleButton } from "@/components/layout/privacy-toggle-button";
+import { CryptoProvider } from "@/components/crypto/crypto-provider";
 import type {
   AccountWithBalance,
   ExecutedScheduleNotice,
@@ -53,6 +56,7 @@ interface AppShellProps {
   freespaceAccounts: AccountWithBalance[];
   initialSchedules: ScheduledTransactionItem[];
   justExecutedSchedules: ExecutedScheduleNotice[];
+  isSuperAdmin?: boolean;
   children: React.ReactNode;
 }
 
@@ -63,17 +67,24 @@ const NAV_ITEMS = [
   { href: "/wadah", label: "Wadah & Saldo", icon: Wallet },
   { href: "/tabungan", label: "Tabungan", icon: PiggyBank },
   { href: "/budget", label: "Budget", icon: SlidersHorizontal },
+  { href: "/laporan", label: "Laporan", icon: FileDown },
+  { href: "/pengaturan", label: "Pengaturan", icon: Settings },
 ];
 
 export function AppShell(props: AppShellProps) {
   return (
-    <ReminderProvider
+    <CryptoProvider
       householdId={props.household.id}
-      initialReminders={props.initialReminders}
-      tableReady={props.remindersTableReady}
+      isSuperAdmin={Boolean(props.isSuperAdmin)}
     >
-      <AppShellInner {...props} />
-    </ReminderProvider>
+      <ReminderProvider
+        householdId={props.household.id}
+        initialReminders={props.initialReminders}
+        tableReady={props.remindersTableReady}
+      >
+        <AppShellInner {...props} />
+      </ReminderProvider>
+    </CryptoProvider>
   );
 }
 
@@ -118,8 +129,10 @@ function AppShellInner({
     if (pathname.startsWith("/wadah")) return "Wadah & Saldo";
     if (pathname.startsWith("/tabungan")) return "Tabungan & Target";
     if (pathname.startsWith("/budget")) return "Budget & Kategori";
+    if (pathname.startsWith("/laporan")) return "Laporan";
     if (pathname.startsWith("/reminder")) return "Reminder";
     if (pathname.startsWith("/pengaturan")) return "Pengaturan";
+    if (pathname.startsWith("/tentang")) return "Tentang NERUTA";
     return "Dashboard";
   }, [pathname]);
 
@@ -280,18 +293,18 @@ function AppShellInner({
 
         <div className="p-3 border-t border-[var(--border-default)]">
           <Link
-            href="/pengaturan"
+            href="/tentang"
             className={cn(
               "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-              pathname.startsWith("/pengaturan")
+              pathname.startsWith("/tentang")
                 ? "bg-[var(--accent-tint)] text-[var(--accent-text)]"
                 : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
               collapsed && "justify-center px-0"
             )}
-            title={collapsed ? "Pengaturan" : undefined}
+            title={collapsed ? "Tentang NERUTA" : undefined}
           >
-            <Settings className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-            {!collapsed ? <span>Pengaturan</span> : null}
+            <Info className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            {!collapsed ? <span>Tentang NERUTA</span> : null}
           </Link>
         </div>
       </aside>

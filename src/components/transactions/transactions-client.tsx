@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
-  Download,
   Pencil,
   PiggyBank,
   Plus,
@@ -36,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { QuickAddModal } from "@/components/transactions/quick-add-modal";
+import { DecryptedText } from "@/components/crypto/crypto-provider";
 import type {
   AccountWithBalance,
   CategoryItem,
@@ -300,45 +300,6 @@ export function TransactionsClient({
     router.refresh();
   };
 
-  const handleExportCSV = () => {
-    const headers = [
-      "Tanggal",
-      "Jenis",
-      "Deskripsi",
-      "Kategori",
-      "Dari Wadah",
-      "Ke Wadah",
-      "Alokasi",
-      "Pelaku",
-      "Nominal",
-    ];
-    const csvRows = [
-      headers.join(","),
-      ...rows.map((r) =>
-        [
-          r.date,
-          TX_TYPE_LABELS[r.type] ?? r.type,
-          `"${(r.description || "").replace(/"/g, '""')}"`,
-          `"${r.category?.name ?? ""}"`,
-          `"${r.source_account?.name ?? ""}"`,
-          `"${r.target_account?.name ?? ""}"`,
-          `"${r.target_goal?.name ?? r.source_goal?.name ?? ""}"`,
-          `"${r.actor_member?.display_name ?? r.actor ?? "Bersama"}"`,
-          r.amount,
-        ].join(",")
-      ),
-    ];
-    const blob = new Blob([csvRows.join("\n")], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `transaksi-halaman-${page}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const startIdx = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const endIdx = Math.min(totalCount, page * pageSize);
@@ -373,16 +334,6 @@ export function TransactionsClient({
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleExportCSV}
-            disabled={rows.length === 0}
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Ekspor CSV
-          </Button>
           <Button
             type="button"
             onClick={() => {
@@ -764,11 +715,11 @@ export function TransactionsClient({
                           </td>
                           <td className="py-3 px-4">
                             <p className="font-medium text-[var(--text-primary)] text-xs">
-                              {r.description}
+                              <DecryptedText value={r.description} />
                             </p>
                             {r.notes ? (
                               <p className="text-[11px] text-[var(--text-muted)] truncate max-w-[260px]">
-                                {r.notes}
+                                <DecryptedText value={r.notes} />
                               </p>
                             ) : null}
                           </td>
@@ -867,7 +818,7 @@ export function TransactionsClient({
                     <li key={r.id} className="p-4 space-y-1.5">
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm font-medium text-[var(--text-primary)]">
-                          {r.description}
+                          <DecryptedText value={r.description} />
                         </p>
                         <span
                           className={cn(
