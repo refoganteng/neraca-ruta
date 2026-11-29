@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Moon, Sun } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -149,6 +150,24 @@ export default function LoginPage() {
               </svg>
               {loading ? "Mengarahkan ke Google..." : "Masuk dengan Google"}
             </Button>
+
+            <p className="text-[11px] text-[var(--text-muted)] leading-relaxed text-center md:text-left">
+              Dengan masuk, Anda menyetujui{" "}
+              <Link
+                href="/terms"
+                className="text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]"
+              >
+                Ketentuan Layanan
+              </Link>{" "}
+              dan{" "}
+              <Link
+                href="/privacy"
+                className="text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]"
+              >
+                Kebijakan Privasi
+              </Link>{" "}
+              NERUTA.
+            </p>
           </section>
         </div>
 
