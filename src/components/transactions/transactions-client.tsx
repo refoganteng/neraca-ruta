@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
@@ -72,6 +73,7 @@ export function TransactionsClient({
   categories,
   openAddInitially = false,
 }: TransactionsClientProps) {
+  const router = useRouter();
   const [rows, setRows] = React.useState<TransactionRow[]>([]);
   const [totalCount, setTotalCount] = React.useState(0);
   const [page, setPage] = React.useState(1);
@@ -235,6 +237,7 @@ export function TransactionsClient({
       return;
     }
     triggerReload();
+    router.refresh();
   };
 
   const handleExportCSV = () => {

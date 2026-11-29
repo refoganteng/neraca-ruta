@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
@@ -123,11 +125,27 @@ export function QuickEntryClient({
     () => accounts.find((a) => a.id === targetAccountId),
     [accounts, targetAccountId]
   );
+  const router = useRouter();
   const isExpenseFromSaving =
     tab === "expense" && selectedSourceAccount?.type === "saving";
   const isGoldTransaction =
     (tab === "saving" && selectedTargetAccount?.institution_type === "gold") ||
     (tab === "expense" && selectedSourceAccount?.institution_type === "gold");
+
+  const parsedNumericAmount = parseInt(amount.replace(/[^\d]/g, ""), 10) || 0;
+  const needsSourceBalanceCheck =
+    tab === "expense" ||
+    tab === "saving" ||
+    (tab === "move" && moveMode !== "reallocate");
+  const availableSourceBalance = Number(selectedSourceAccount?.balance ?? 0);
+  const isInsufficientBalance =
+    needsSourceBalanceCheck &&
+    Boolean(selectedSourceAccount) &&
+    parsedNumericAmount > 0 &&
+    parsedNumericAmount > availableSourceBalance;
+  const balanceShortfall = isInsufficientBalance
+    ? parsedNumericAmount - availableSourceBalance
+    : 0;
 
   const applyDefaults = (
     nextTab: QuickTab,
@@ -169,6 +187,13 @@ export function QuickEntryClient({
     }
     if (!description.trim()) {
       setErrorMsg("Deskripsi transaksi wajib diisi.");
+      return;
+    }
+
+    if (isInsufficientBalance && selectedSourceAccount) {
+      setErrorMsg(
+        `Saldo wadah "${selectedSourceAccount.name}" tidak mencukupi (tersedia ${formatIDR(availableSourceBalance)}).`
+      );
       return;
     }
 
@@ -253,6 +278,7 @@ export function QuickEntryClient({
 
       const { error } = await supabase.from("transactions").insert(payload);
       if (error) throw new Error(error.message);
+      router.refresh();
 
       // Update local monthly summary immediately
       setStats((prev) => ({
@@ -727,6 +753,27 @@ export function QuickEntryClient({
               </div>
             ) : null}
 
+            {isInsufficientBalance && selectedSourceAccount ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3 text-xs text-[var(--danger-text)] flex items-start gap-2"
+              >
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  Saldo wadah <strong>{selectedSourceAccount.name}</strong> tidak mencukupi.
+                  Tersedia{" "}
+                  <strong className="tabular-nums">
+                    {formatIDR(availableSourceBalance)}
+                  </strong>{" "}
+                  (kurang{" "}
+                  <strong className="tabular-nums">
+                    {formatIDR(balanceShortfall)}
+                  </strong>
+                  ).
+                </span>
+              </div>
+            ) : null}
+
             {errorMsg ? (
               <div
                 role="alert"
@@ -736,7 +783,12 @@ export function QuickEntryClient({
               </div>
             ) : null}
 
-            <Button type="submit" size="lg" className="w-full" disabled={saving}>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              disabled={saving || isInsufficientBalance}
+            >
               {saving ? "Menyimpan..." : "Simpan Transaksi"}
             </Button>
           </form>

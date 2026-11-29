@@ -1,7 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, PiggyBank } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  PiggyBank,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -20,6 +27,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   cn,
   FAMILY_ROLE_LABELS,
+  formatIDR,
   getJakartaTodayISO,
   TX_TYPE_LABELS,
 } from "@/lib/utils";
@@ -90,6 +98,7 @@ function QuickAddModalInner({
   categories,
   onSaved,
 }: QuickAddModalProps) {
+  const router = useRouter();
   const isEdit = Boolean(initialTransaction);
   const isSpecialEdit = Boolean(
     initialTransaction && SPECIAL_TX_TYPES.has(initialTransaction.type)
@@ -217,6 +226,41 @@ function QuickAddModalInner({
     (tab === "saving" && selectedTargetAccount?.institution_type === "gold") ||
     (tab === "expense" && selectedSourceAccount?.institution_type === "gold");
 
+  const parsedNumericAmount = parseInt(amount.replace(/[^\d]/g, ""), 10) || 0;
+  const needsSourceBalanceCheck =
+    !isSpecialEdit &&
+    (tab === "expense" ||
+      tab === "saving" ||
+      (tab === "move" && moveMode !== "reallocate"));
+
+  const availableSourceBalance = React.useMemo(() => {
+    if (!selectedSourceAccount) return 0;
+    let avail = Number(selectedSourceAccount.balance ?? 0);
+    // When editing a transaction that already deducted from this same account, restore its previous amount
+    if (
+      isEdit &&
+      initialTransaction &&
+      initialTransaction.source_account_id === selectedSourceAccount.id &&
+      (initialTransaction.type === "expense" ||
+        initialTransaction.type === "expense_from_saving" ||
+        initialTransaction.type === "saving_deposit" ||
+        initialTransaction.type === "transfer")
+    ) {
+      avail += Math.abs(Number(initialTransaction.amount ?? 0));
+    }
+    return avail;
+  }, [selectedSourceAccount, isEdit, initialTransaction]);
+
+  const isInsufficientBalance =
+    needsSourceBalanceCheck &&
+    Boolean(selectedSourceAccount) &&
+    parsedNumericAmount > 0 &&
+    parsedNumericAmount > availableSourceBalance;
+
+  const balanceShortfall = isInsufficientBalance
+    ? parsedNumericAmount - availableSourceBalance
+    : 0;
+
   const applyDefaultsForTab = (
     nextTab: QuickAddTab,
     nextMoveMode: "transfer_fs" | "transfer_sv" | "reallocate" = moveMode
@@ -264,6 +308,12 @@ function QuickAddModalInner({
     const numericAmount = parseInt(amount.replace(/[^\d]/g, ""), 10);
     if (!numericAmount || numericAmount <= 0) {
       setErrorMsg("Masukkan nominal lebih dari Rp 0.");
+      return;
+    }
+    if (isInsufficientBalance && selectedSourceAccount) {
+      setErrorMsg(
+        `Saldo wadah "${selectedSourceAccount.name}" tidak mencukupi (tersedia ${formatIDR(availableSourceBalance)}).`
+      );
       return;
     }
     if (!description.trim()) {
@@ -410,6 +460,7 @@ function QuickAddModalInner({
       if (error) throw new Error(error.message);
 
       onSaved();
+      router.refresh();
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan transaksi.");
@@ -927,6 +978,27 @@ function QuickAddModalInner({
           />
         </div>
 
+        {isInsufficientBalance && selectedSourceAccount ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3 text-xs text-[var(--danger-text)] flex items-start gap-2"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              Saldo wadah <strong>{selectedSourceAccount.name}</strong> tidak mencukupi.
+              Tersedia{" "}
+              <strong className="tabular-nums">
+                {formatIDR(availableSourceBalance)}
+              </strong>{" "}
+              (kurang{" "}
+              <strong className="tabular-nums">
+                {formatIDR(balanceShortfall)}
+              </strong>
+              ).
+            </span>
+          </div>
+        ) : null}
+
         {errorMsg ? (
           <div
             role="alert"
@@ -940,7 +1012,7 @@ function QuickAddModalInner({
           <Button type="button" variant="outline" onClick={onClose}>
             Batal
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || isInsufficientBalance}>
             {saving
               ? "Menyimpan..."
               : isEdit
