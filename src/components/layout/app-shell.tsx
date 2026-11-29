@@ -58,6 +58,7 @@ interface AppShellProps {
   initialSchedules: ScheduledTransactionItem[];
   justExecutedSchedules: ExecutedScheduleNotice[];
   isSuperAdmin?: boolean;
+  pendingAccessCount?: number;
   children: React.ReactNode;
 }
 
@@ -97,6 +98,7 @@ function AppShellInner({
   freespaceAccounts,
   initialSchedules,
   justExecutedSchedules,
+  pendingAccessCount = 0,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -186,21 +188,46 @@ function AppShellInner({
               item.href === "/"
                 ? pathname === "/"
                 : pathname.startsWith(item.href);
+            const showPendingBadge =
+              item.href === "/pengaturan" && pendingAccessCount > 0;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                  "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
                   active
                     ? "bg-[var(--accent-tint)] text-[var(--accent-text)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
                   collapsed && "justify-center px-0"
                 )}
-                title={collapsed ? item.label : undefined}
+                title={
+                  collapsed
+                    ? showPendingBadge
+                      ? `${item.label} (${pendingAccessCount} menunggu persetujuan)`
+                      : item.label
+                    : undefined
+                }
               >
                 <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                {!collapsed ? <span>{item.label}</span> : null}
+                {!collapsed ? (
+                  <span className="flex flex-1 items-center justify-between gap-2 min-w-0">
+                    <span className="truncate">{item.label}</span>
+                    {showPendingBadge ? (
+                      <span
+                        className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--danger-solid)] px-1.5 text-[10px] font-bold text-white tabular-nums privacy-keep shrink-0"
+                        title={`${pendingAccessCount} permintaan akses baru menunggu konfirmasi`}
+                      >
+                        {pendingAccessCount > 99 ? "99+" : pendingAccessCount}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : showPendingBadge ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-2 right-2.5 h-2 w-2 rounded-full bg-[var(--danger-solid)] ring-2 ring-[var(--bg-surface)]"
+                  />
+                ) : null}
               </Link>
             );
           })}
@@ -404,7 +431,7 @@ function AppShellInner({
             {/* Mobile: Google Avatar links cleanly to Pengaturan */}
             <Link
               href="/pengaturan"
-              className="lg:hidden inline-flex items-center justify-center rounded-full"
+              className="lg:hidden relative inline-flex items-center justify-center rounded-full"
               aria-label="Profil dan Pengaturan"
             >
               {userAvatar ? (
@@ -421,6 +448,12 @@ function AppShellInner({
                   {initials}
                 </div>
               )}
+              {pendingAccessCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[var(--danger-solid)] ring-2 ring-[var(--bg-surface)]"
+                />
+              ) : null}
             </Link>
 
             {/* Desktop: Name + Role + Google Avatar + Logout */}

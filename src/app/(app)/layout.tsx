@@ -48,6 +48,7 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   let initialSchedules: ScheduledTransactionItem[] = [];
   let justExecutedSchedules: ExecutedScheduleNotice[] = [];
   let isSuperAdmin = false;
+  let pendingAccessCount = 0;
 
   try {
     const supabase = await createClient();
@@ -74,6 +75,13 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
 
     if (!superRes.error && superRes.data === true) {
       isSuperAdmin = true;
+      const { count } = await supabase
+        .from("app_access_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending");
+      if (typeof count === "number") {
+        pendingAccessCount = count;
+      }
     }
 
     if (!remRes.error && remRes.data) {
@@ -142,6 +150,7 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
       initialSchedules={initialSchedules}
       justExecutedSchedules={justExecutedSchedules}
       isSuperAdmin={isSuperAdmin}
+      pendingAccessCount={pendingAccessCount}
     >
       {children}
     </AppShell>

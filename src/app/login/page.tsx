@@ -2,17 +2,35 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Moon, Sun } from "lucide-react";
+import { Home, Moon, Sun } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/primitives";
 import { useTheme } from "@/components/theme-provider";
 import { CreatorFooter } from "@/components/layout/creator-footer";
 
 export default function LoginPage() {
   const [loading, setLoading] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [householdCount, setHouseholdCount] = React.useState<number | null>(null);
   const { theme, toggleTheme } = useTheme();
   const configured = isSupabaseConfigured();
+
+  React.useEffect(() => {
+    if (!configured) return;
+    let active = true;
+    fetch("/api/public-stats")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { householdCount?: number | null } | null) => {
+        if (active && typeof data?.householdCount === "number") {
+          setHouseholdCount(data.householdCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [configured]);
 
   const handleGoogleLogin = async () => {
     if (!configured) {
@@ -103,6 +121,22 @@ export default function LoginPage() {
               Freespace siap belanja dari tabungan berjangka, pantau saldo nyata
               tiap rekening/akun.
             </p>
+
+            {householdCount !== null && householdCount > 0 ? (
+              <Badge
+                variant="income"
+                className="gap-1.5 px-3 py-1 text-xs font-medium"
+              >
+                <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  Digunakan oleh{" "}
+                  <strong className="font-bold tabular-nums privacy-keep">
+                    {householdCount.toLocaleString("id-ID")}
+                  </strong>{" "}
+                  rumah tangga
+                </span>
+              </Badge>
+            ) : null}
           </section>
 
           {/* Right: Login Button */}

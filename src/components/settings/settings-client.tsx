@@ -205,6 +205,7 @@ export function SettingsClient({
         : `Akses untuk ${req.email} telah ditolak.`
     );
     await reloadAccessRequests();
+    router.refresh();
   };
 
   const handleDeleteAccessRequest = async (req: AppAccessRequest) => {
@@ -214,6 +215,7 @@ export function SettingsClient({
     await supabase.from("app_access_requests").delete().eq("id", req.id);
     setReqBusyId(null);
     await reloadAccessRequests();
+    router.refresh();
   };
 
   const sortedAccessRequests = React.useMemo(() => {
