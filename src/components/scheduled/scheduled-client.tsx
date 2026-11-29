@@ -13,7 +13,11 @@ import {
   Play,
   Plus,
   Repeat,
+  Tag,
+  Target,
   Trash2,
+  User,
+  Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -459,6 +463,7 @@ export function ScheduledClient({
   );
   const monthQueueTotal = monthQueue.reduce((sum, q) => sum + q.amount, 0);
   const { month: curMonth, year: curYear } = getJakartaDateParts();
+  const todayISO = getJakartaTodayISO();
 
   const tabItems: { id: FormTab; label: string; icon: React.ElementType }[] = [
     { id: "expense", label: "Keluar", icon: ArrowUpRight },
@@ -559,7 +564,7 @@ export function ScheduledClient({
         </Card>
       </div>
 
-      {/* Schedules List */}
+      {/* 3-Column Grouped Schedules Grid: Pendapatan, Pengeluaran, Tabungan */}
       {schedules.length === 0 ? (
         <Card>
           <CardContent className="p-10 text-center space-y-3">
@@ -584,152 +589,301 @@ export function ScheduledClient({
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
-          {schedules.map((s) => {
-            const isPositive = s.tx_type === "income";
-            const isExpense =
-              s.tx_type === "expense" || s.tx_type === "expense_from_saving";
-            const srcAcc = s.source_account_id
-              ? accountMap.get(s.source_account_id)
-              : null;
-            const tgtAcc = s.target_account_id
-              ? accountMap.get(s.target_account_id)
-              : null;
-            const srcGoal = s.source_goal_id
-              ? goalMap.get(s.source_goal_id)
-              : null;
-            const tgtGoal = s.target_goal_id
-              ? goalMap.get(s.target_goal_id)
-              : null;
-            const cat = s.category_id ? categoryMap.get(s.category_id) : null;
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          {(
+            [
+              {
+                key: "income",
+                title: "Pendapatan",
+                icon: ArrowDownLeft,
+                headerClass:
+                  "bg-[#D1FAE5] dark:bg-[#123326] border-[#6EE7B7] dark:border-[#236B4B] text-[#065F46] dark:text-[#6EE7B7]",
+                emptyText: "Belum ada jadwal pendapatan.",
+                items: schedules.filter((s) => s.tx_type === "income"),
+              },
+              {
+                key: "expense",
+                title: "Pengeluaran",
+                icon: ArrowUpRight,
+                headerClass:
+                  "bg-[#FFEDD5] dark:bg-[#3A1F14] border-[#FDBA74] dark:border-[#853D1F] text-[#9A3412] dark:text-[#FDBA74]",
+                emptyText: "Belum ada jadwal pengeluaran.",
+                items: schedules.filter(
+                  (s) =>
+                    s.tx_type === "expense" || s.tx_type === "expense_from_saving"
+                ),
+              },
+              {
+                key: "saving",
+                title: "Tabungan & Pindah",
+                icon: PiggyBank,
+                headerClass:
+                  "bg-[#DBEAFE] dark:bg-[#172842] border-[#93C5FD] dark:border-[#2B4B7C] text-[#1E40AF] dark:text-[#93C5FD]",
+                emptyText: "Belum ada jadwal tabungan.",
+                items: schedules.filter(
+                  (s) =>
+                    s.tx_type === "saving_deposit" ||
+                    s.tx_type === "transfer" ||
+                    s.tx_type === "reallocate"
+                ),
+              },
+            ] as const
+          ).map((col) => {
+            const ColIcon = col.icon;
+            const colActiveTotal = col.items
+              .filter((x) => x.is_active)
+              .reduce((sum, x) => sum + x.amount, 0);
 
             return (
-              <Card
-                key={s.id}
-                className={cn("transition-opacity", !s.is_active && "opacity-65")}
-              >
-                <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1.5 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                        {s.description}
-                      </h2>
-                      <Badge
-                        variant={
-                          isPositive
-                            ? "income"
-                            : isExpense
-                              ? "expense"
-                              : "saving"
-                        }
-                      >
-                        {TX_TYPE_LABELS[s.tx_type] ?? s.tx_type}
-                      </Badge>
-                      <Badge variant="neutral">
-                        <Repeat className="h-3 w-3 mr-1 inline" aria-hidden="true" />
-                        {SCHEDULE_FREQUENCY_LABELS[s.frequency]}
-                      </Badge>
-                      {!s.is_active ? (
-                        <Badge variant="neutral">Jeda / Selesai</Badge>
-                      ) : null}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
-                      {cat ? <span>Kategori: {cat.name}</span> : null}
-                      {srcAcc && tgtAcc ? (
-                        <span>
-                          {srcAcc.name} -&gt; {tgtAcc.name}
-                        </span>
-                      ) : srcAcc || tgtAcc ? (
-                        <span>Wadah: {srcAcc?.name ?? tgtAcc?.name}</span>
-                      ) : null}
-                      {srcGoal || tgtGoal ? (
-                        <span className="text-[var(--saving-text)]">
-                          Alokasi:{" "}
-                          {srcGoal && tgtGoal
-                            ? `${srcGoal.name} -> ${tgtGoal.name}`
-                            : tgtGoal?.name ?? srcGoal?.name}
-                        </span>
-                      ) : null}
-                      <span className="text-[var(--text-muted)]">
-                        Pelaku: {s.actor}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]">
-                      {s.is_active ? (
-                        <span className="font-medium text-[var(--accent-text)]">
-                          Jadwal berikutnya: {formatDateID(s.next_run_date)}
-                        </span>
-                      ) : null}
-                      <span>Mulai: {formatDateID(s.start_date)}</span>
-                      <span>
-                        Selesai:{" "}
-                        {s.end_date
-                          ? formatDateID(s.end_date)
-                          : s.frequency === "once"
-                            ? "Sekali jalan"
-                            : "Tanpa batas"}
-                      </span>
-                      {s.last_run_date ? (
-                        <span>Terakhir jalan: {formatDateID(s.last_run_date)}</span>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                    <span
-                      className={cn(
-                        "font-display text-base font-bold tabular-nums",
-                        isPositive
-                          ? "text-[var(--accent-text)]"
-                          : isExpense
-                            ? "text-[var(--expense-text)]"
-                            : "text-[var(--saving-text)]"
-                      )}
-                    >
-                      {isPositive ? "+" : isExpense ? "-" : ""}
-                      {formatIDR(s.amount)}
+              <div key={col.key} className="space-y-3">
+                {/* Column Header */}
+                <div
+                  className={cn(
+                    "rounded-2xl border px-4 py-3 flex items-center justify-between gap-2",
+                    col.headerClass
+                  )}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ColIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="font-display text-sm font-bold truncate">
+                      {col.title}
                     </span>
-
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleToggleActive(s)}
-                        aria-label={s.is_active ? "Jeda jadwal" : "Aktifkan jadwal"}
-                        title={s.is_active ? "Jeda jadwal" : "Aktifkan jadwal"}
-                      >
-                        {s.is_active ? (
-                          <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openEditModal(s)}
-                        aria-label={`Edit jadwal ${s.description}`}
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(s)}
-                        aria-label={`Hapus jadwal ${s.description}`}
-                        className="hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                    </div>
+                    <span className="text-[11px] font-semibold opacity-80 tabular-nums">
+                      ({col.items.length})
+                    </span>
                   </div>
-                </CardContent>
-              </Card>
+                  <span className="text-xs font-bold tabular-nums shrink-0">
+                    {formatIDR(colActiveTotal, true)}
+                  </span>
+                </div>
+
+                {/* Column Cards */}
+                {col.items.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-[var(--border-default)] p-6 text-center text-xs text-[var(--text-muted)]">
+                    {col.emptyText}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {col.items.map((s) => {
+                      const isPositive = s.tx_type === "income";
+                      const isExpense =
+                        s.tx_type === "expense" ||
+                        s.tx_type === "expense_from_saving";
+                      const srcAcc = s.source_account_id
+                        ? accountMap.get(s.source_account_id)
+                        : null;
+                      const tgtAcc = s.target_account_id
+                        ? accountMap.get(s.target_account_id)
+                        : null;
+                      const srcGoal = s.source_goal_id
+                        ? goalMap.get(s.source_goal_id)
+                        : null;
+                      const tgtGoal = s.target_goal_id
+                        ? goalMap.get(s.target_goal_id)
+                        : null;
+                      const cat = s.category_id
+                        ? categoryMap.get(s.category_id)
+                        : null;
+
+                      return (
+                        <Card
+                          key={s.id}
+                          className={cn(
+                            "transition-opacity",
+                            !s.is_active && "opacity-60"
+                          )}
+                        >
+                          <CardContent className="p-4 space-y-3">
+                            {/* Top: Frequency & Status + Quick Actions */}
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge variant="neutral">
+                                  <Repeat
+                                    className="h-3 w-3 mr-1 inline"
+                                    aria-hidden="true"
+                                  />
+                                  {SCHEDULE_FREQUENCY_LABELS[s.frequency]}
+                                </Badge>
+                                {s.tx_type === "expense_from_saving" ||
+                                s.tx_type === "transfer" ||
+                                s.tx_type === "reallocate" ? (
+                                  <Badge
+                                    variant={isExpense ? "expense" : "saving"}
+                                  >
+                                    {TX_TYPE_LABELS[s.tx_type]}
+                                  </Badge>
+                                ) : null}
+                                {s.is_active && s.next_run_date <= todayISO ? (
+                                  <Badge variant="saving">Menunggu Saldo</Badge>
+                                ) : null}
+                                {!s.is_active ? (
+                                  <Badge variant="neutral">Jeda / Selesai</Badge>
+                                ) : null}
+                              </div>
+
+                              <div className="flex items-center gap-0.5 shrink-0">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  onClick={() => handleToggleActive(s)}
+                                  aria-label={
+                                    s.is_active
+                                      ? "Jeda jadwal"
+                                      : "Aktifkan jadwal"
+                                  }
+                                  title={
+                                    s.is_active
+                                      ? "Jeda jadwal"
+                                      : "Aktifkan jadwal"
+                                  }
+                                >
+                                  {s.is_active ? (
+                                    <Pause
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <Play
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  onClick={() => openEditModal(s)}
+                                  aria-label={`Edit jadwal ${s.description}`}
+                                >
+                                  <Pencil
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
+                                  onClick={() => handleDelete(s)}
+                                  aria-label={`Hapus jadwal ${s.description}`}
+                                >
+                                  <Trash2
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                </Button>
+                              </div>
+                            </div>
+
+                            {/* Title & Amount */}
+                            <div className="space-y-0.5">
+                              <h2 className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                                {s.description}
+                              </h2>
+                              <p
+                                className={cn(
+                                  "font-display text-lg font-bold tabular-nums",
+                                  isPositive
+                                    ? "text-[var(--accent-text)]"
+                                    : isExpense
+                                      ? "text-[var(--expense-text)]"
+                                      : "text-[var(--saving-text)]"
+                                )}
+                              >
+                                {isPositive ? "+" : isExpense ? "-" : ""}
+                                {formatIDR(s.amount)}
+                              </p>
+                            </div>
+
+                            {/* Icon-based Meta Details */}
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[var(--text-secondary)]">
+                              {cat ? (
+                                <span
+                                  className="inline-flex items-center gap-1 min-w-0"
+                                  title={`Kategori: ${cat.name}`}
+                                >
+                                  <Tag
+                                    className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="truncate">{cat.name}</span>
+                                </span>
+                              ) : null}
+                              {srcAcc || tgtAcc ? (
+                                <span
+                                  className="inline-flex items-center gap-1 min-w-0"
+                                  title="Wadah"
+                                >
+                                  <Wallet
+                                    className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="truncate">
+                                    {srcAcc && tgtAcc
+                                      ? `${srcAcc.name} -> ${tgtAcc.name}`
+                                      : srcAcc?.name ?? tgtAcc?.name}
+                                  </span>
+                                </span>
+                              ) : null}
+                              {srcGoal || tgtGoal ? (
+                                <span
+                                  className="inline-flex items-center gap-1 min-w-0 text-[var(--saving-text)]"
+                                  title="Alokasi Tabungan"
+                                >
+                                  <Target
+                                    className="h-3.5 w-3.5 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="truncate">
+                                    {srcGoal && tgtGoal
+                                      ? `${srcGoal.name} -> ${tgtGoal.name}`
+                                      : tgtGoal?.name ?? srcGoal?.name}
+                                  </span>
+                                </span>
+                              ) : null}
+                              <span
+                                className="inline-flex items-center gap-1 text-[var(--text-muted)]"
+                                title={`Pelaku: ${s.actor}`}
+                              >
+                                <User
+                                  className="h-3.5 w-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>{s.actor}</span>
+                              </span>
+                            </div>
+
+                            {/* Schedule Footer */}
+                            <div className="pt-2.5 border-t border-[var(--border-default)] flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                              <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-text)]">
+                                <CalendarClock
+                                  className="h-3.5 w-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                {s.is_active
+                                  ? formatDateID(s.next_run_date)
+                                  : "Selesai / Jeda"}
+                              </span>
+                              <span className="truncate">
+                                {s.end_date
+                                  ? `s.d. ${formatDateID(s.end_date)}`
+                                  : s.frequency === "once"
+                                    ? "Sekali"
+                                    : "Tanpa batas"}
+                              </span>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>

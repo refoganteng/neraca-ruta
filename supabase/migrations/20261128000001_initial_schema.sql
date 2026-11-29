@@ -821,6 +821,8 @@ DECLARE
   v_still_active boolean;
   v_executed jsonb := '[]'::jsonb;
   v_guard int;
+  v_ran_count int;
+  v_avail_balance bigint;
 BEGIN
   IF NOT public.is_household_member(p_household_id) THEN
     RAISE EXCEPTION 'Forbidden';
@@ -832,12 +834,16 @@ BEGIN
     WHERE household_id = p_household_id
       AND is_active = true
       AND next_run_date <= p_today
-    ORDER BY next_run_date ASC, created_at ASC
+    ORDER BY
+      CASE WHEN tx_type = 'income' THEN 0 ELSE 1 END ASC,
+      next_run_date ASC,
+      created_at ASC
     FOR UPDATE SKIP LOCKED
   LOOP
     v_run_date := v_sched.next_run_date;
     v_still_active := true;
     v_guard := 0;
+    v_ran_count := 0;
 
     WHILE v_still_active AND v_run_date <= p_today AND v_guard < 36 LOOP
       v_guard := v_guard + 1;
@@ -845,6 +851,29 @@ BEGIN
       IF v_sched.end_date IS NOT NULL AND v_run_date > v_sched.end_date THEN
         v_still_active := false;
         EXIT;
+      END IF;
+
+      -- Check source account balance for outflow transactions; keep pending if insufficient
+      IF v_sched.source_account_id IS NOT NULL
+         AND v_sched.tx_type IN ('expense', 'expense_from_saving', 'saving_deposit', 'transfer')
+      THEN
+        SELECT
+          COALESCE(SUM(CASE
+            WHEN target_account_id = v_sched.source_account_id
+              AND type IN ('opening_balance', 'income', 'saving_deposit', 'transfer', 'investment_return', 'balance_adjustment')
+            THEN amount ELSE 0 END), 0)
+          - COALESCE(SUM(CASE
+            WHEN source_account_id = v_sched.source_account_id
+              AND type IN ('expense', 'expense_from_saving', 'saving_deposit', 'transfer', 'balance_adjustment')
+            THEN amount ELSE 0 END), 0)
+        INTO v_avail_balance
+        FROM public.transactions
+        WHERE household_id = p_household_id
+          AND (target_account_id = v_sched.source_account_id OR source_account_id = v_sched.source_account_id);
+
+        IF v_avail_balance < v_sched.amount THEN
+          EXIT;
+        END IF;
       END IF;
 
       INSERT INTO public.transactions (
@@ -858,6 +887,8 @@ BEGIN
         v_sched.saving_usage_status, v_sched.actor_member_id, v_sched.actor, v_sched.created_by,
         v_sched.description, COALESCE(NULLIF(trim(v_sched.notes), ''), 'Transaksi terjadwal otomatis')
       );
+
+      v_ran_count := v_ran_count + 1;
 
       v_executed := v_executed || jsonb_build_array(
         jsonb_build_object(
@@ -885,20 +916,22 @@ BEGIN
       v_run_date := v_next_date;
     END LOOP;
 
-    UPDATE public.scheduled_transactions
-    SET
-      last_run_date = CASE
-        WHEN v_guard > 0 THEN
-          CASE
-            WHEN v_sched.frequency = 'once' THEN v_sched.next_run_date
-            WHEN v_sched.frequency = 'weekly' THEN (v_run_date - INTERVAL '7 days')::date
-            ELSE (v_run_date - INTERVAL '1 month')::date
-          END
-        ELSE last_run_date
-      END,
-      next_run_date = v_run_date,
-      is_active = v_still_active
-    WHERE id = v_sched.id;
+    IF v_ran_count > 0 OR NOT v_still_active THEN
+      UPDATE public.scheduled_transactions
+      SET
+        last_run_date = CASE
+          WHEN v_ran_count > 0 THEN
+            CASE
+              WHEN v_sched.frequency = 'once' THEN v_sched.next_run_date
+              WHEN v_sched.frequency = 'weekly' THEN (v_run_date - INTERVAL '7 days')::date
+              ELSE (v_run_date - INTERVAL '1 month')::date
+            END
+          ELSE last_run_date
+        END,
+        next_run_date = v_run_date,
+        is_active = v_still_active
+      WHERE id = v_sched.id;
+    END IF;
   END LOOP;
 
   RETURN v_executed;

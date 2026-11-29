@@ -3,10 +3,13 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   Download,
   Pencil,
+  PiggyBank,
   Plus,
   Search,
   Trash2,
@@ -18,6 +21,7 @@ import {
   formatDateID,
   formatIDR,
   getJakartaDateParts,
+  MONTHS_ID,
   TX_TYPE_LABELS,
 } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -48,9 +52,11 @@ type RangeChip = "1m" | "3m" | "1y" | "all";
 function computeRangeStart(chip: RangeChip): string | null {
   if (chip === "all") return null;
   const { year, month, day } = getJakartaDateParts();
+  if (chip === "1m") {
+    return `${year}-${String(month).padStart(2, "0")}-01`;
+  }
   const d = new Date(Date.UTC(year, month - 1, day));
-  if (chip === "1m") d.setUTCMonth(d.getUTCMonth() - 1);
-  else if (chip === "3m") d.setUTCMonth(d.getUTCMonth() - 3);
+  if (chip === "3m") d.setUTCMonth(d.getUTCMonth() - 3);
   else if (chip === "1y") d.setUTCFullYear(d.getUTCFullYear() - 1);
   return d.toISOString().slice(0, 10);
 }
@@ -77,6 +83,14 @@ export function TransactionsClient({
   const router = useRouter();
   const [rows, setRows] = React.useState<TransactionRow[]>([]);
   const [totalCount, setTotalCount] = React.useState(0);
+  const [totals, setTotals] = React.useState({
+    income: 0,
+    incomeCount: 0,
+    expense: 0,
+    expenseCount: 0,
+    saving: 0,
+    savingCount: 0,
+  });
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState<number>(20);
 
@@ -143,24 +157,39 @@ export function TransactionsClient({
           query = query.in("type", ["transfer", "opening_balance", "balance_adjustment"]);
         }
 
+        let summaryQuery = supabase
+          .from("transactions")
+          .select("type, amount")
+          .eq("household_id", householdId)
+          .in("type", ["income", "expense", "expense_from_saving", "saving_deposit"]);
+
         if (accountFilter !== "all") {
           query = query.or(
+            `source_account_id.eq.${accountFilter},target_account_id.eq.${accountFilter}`
+          );
+          summaryQuery = summaryQuery.or(
             `source_account_id.eq.${accountFilter},target_account_id.eq.${accountFilter}`
           );
         }
         if (categoryFilter !== "all") {
           query = query.eq("category_id", categoryFilter);
+          summaryQuery = summaryQuery.eq("category_id", categoryFilter);
         }
         if (goalFilter !== "all") {
           query = query.or(
+            `source_goal_id.eq.${goalFilter},target_goal_id.eq.${goalFilter}`
+          );
+          summaryQuery = summaryQuery.or(
             `source_goal_id.eq.${goalFilter},target_goal_id.eq.${goalFilter}`
           );
         }
         if (actorFilter !== "all") {
           if (actorFilter === "bersama") {
             query = query.eq("actor", "Bersama");
+            summaryQuery = summaryQuery.eq("actor", "Bersama");
           } else {
             query = query.eq("actor_member_id", actorFilter);
+            summaryQuery = summaryQuery.eq("actor_member_id", actorFilter);
           }
         }
 
@@ -172,20 +201,49 @@ export function TransactionsClient({
 
         if (effectiveStart) {
           query = query.gte("date", effectiveStart);
+          summaryQuery = summaryQuery.gte("date", effectiveStart);
         }
         if (endDate) {
           query = query.lte("date", endDate);
+          summaryQuery = summaryQuery.lte("date", endDate);
         }
         if (debouncedSearch) {
           query = query.ilike("description", `%${debouncedSearch}%`);
+          summaryQuery = summaryQuery.ilike("description", `%${debouncedSearch}%`);
         }
 
-        const { data, count, error } = await query;
+        const [{ data, count, error }, sumRes] = await Promise.all([
+          query,
+          summaryQuery,
+        ]);
         if (cancelled) return;
         if (error) throw new Error(error.message);
 
+        const nextTotals = {
+          income: 0,
+          incomeCount: 0,
+          expense: 0,
+          expenseCount: 0,
+          saving: 0,
+          savingCount: 0,
+        };
+        for (const r of (sumRes.data ?? []) as { type: string; amount: number }[]) {
+          const amt = Number(r.amount || 0);
+          if (r.type === "income") {
+            nextTotals.income += amt;
+            nextTotals.incomeCount += 1;
+          } else if (r.type === "expense" || r.type === "expense_from_saving") {
+            nextTotals.expense += amt;
+            nextTotals.expenseCount += 1;
+          } else if (r.type === "saving_deposit") {
+            nextTotals.saving += amt;
+            nextTotals.savingCount += 1;
+          }
+        }
+
         setRows((data ?? []) as unknown as TransactionRow[]);
         setTotalCount(count ?? 0);
+        setTotals(nextTotals);
         setErrorMsg(null);
       } catch (err) {
         if (!cancelled) {
@@ -293,10 +351,12 @@ export function TransactionsClient({
     { id: "move", label: "Pindah / Lainnya" },
   ];
 
+  const currentMonthName = MONTHS_ID[getJakartaDateParts().month - 1];
+
   const chips: { id: RangeChip; label: string }[] = [
-    { id: "1m", label: "1 Bulan Terakhir" },
-    { id: "3m", label: "3 Bulan" },
-    { id: "1y", label: "1 Tahun" },
+    { id: "1m", label: currentMonthName },
+    { id: "3m", label: "3 Bulan Terakhir" },
+    { id: "1y", label: "1 Tahun Terakhir" },
     { id: "all", label: "Semua" },
   ];
 
@@ -395,6 +455,99 @@ export function TransactionsClient({
             );
           })}
         </div>
+      </div>
+
+      {/* 3-Column Summary Grid: Pendapatan, Pengeluaran, Tabungan */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab(activeTab === "income" ? "all" : "income");
+            setCategoryFilter("all");
+            setGoalFilter("all");
+            setPage(1);
+          }}
+          className={cn(
+            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#D1FAE5] dark:bg-[#123326] border-[#6EE7B7] dark:border-[#236B4B]",
+            activeTab === "income" && "ring-2 ring-[#047857] dark:ring-[#6EE7B7]"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#065F46] dark:text-[#6EE7B7]">
+              Pendapatan
+            </span>
+            <ArrowDownLeft
+              className="h-4 w-4 text-[#065F46] dark:text-[#6EE7B7] shrink-0"
+              aria-hidden="true"
+            />
+          </div>
+          <p className="font-display text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums">
+            {formatIDR(totals.income)}
+          </p>
+          <p className="text-[11px] text-[#065F46] dark:text-[#A7F3D0]">
+            {totals.incomeCount} transaksi pada filter aktif
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab(activeTab === "expense" ? "all" : "expense");
+            setCategoryFilter("all");
+            setGoalFilter("all");
+            setPage(1);
+          }}
+          className={cn(
+            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#FFEDD5] dark:bg-[#3A1F14] border-[#FDBA74] dark:border-[#853D1F]",
+            activeTab === "expense" && "ring-2 ring-[#9A3412] dark:ring-[#FDBA74]"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#9A3412] dark:text-[#FDBA74]">
+              Pengeluaran
+            </span>
+            <ArrowUpRight
+              className="h-4 w-4 text-[#9A3412] dark:text-[#FDBA74] shrink-0"
+              aria-hidden="true"
+            />
+          </div>
+          <p className="font-display text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums">
+            {formatIDR(totals.expense)}
+          </p>
+          <p className="text-[11px] text-[#9A3412] dark:text-[#FED7AA]">
+            {totals.expenseCount} transaksi pada filter aktif
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab(activeTab === "saving" ? "all" : "saving");
+            setCategoryFilter("all");
+            setGoalFilter("all");
+            setPage(1);
+          }}
+          className={cn(
+            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#DBEAFE] dark:bg-[#172842] border-[#93C5FD] dark:border-[#2B4B7C]",
+            activeTab === "saving" && "ring-2 ring-[#1E40AF] dark:ring-[#93C5FD]"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
+              Tabungan
+            </span>
+            <PiggyBank
+              className="h-4 w-4 text-[#1E40AF] dark:text-[#93C5FD] shrink-0"
+              aria-hidden="true"
+            />
+          </div>
+          <p className="font-display text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums">
+            {formatIDR(totals.saving)}
+          </p>
+          <p className="text-[11px] text-[#1E40AF] dark:text-[#BFDBFE]">
+            {totals.savingCount} setoran pada filter aktif
+          </p>
+        </button>
       </div>
 
       {/* Filters Card */}
