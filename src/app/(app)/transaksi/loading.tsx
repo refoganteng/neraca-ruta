@@ -14,6 +14,13 @@ export default function TransaksiLoading() {
         </div>
       </div>
 
+      {/* 3 Summary KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
+      </div>
+
       {/* Tabs + Date Chips */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <Skeleton className="h-10 w-80 rounded-xl" />

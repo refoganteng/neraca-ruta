@@ -7,7 +7,7 @@ import {
   isSupabaseConfigured,
 } from "@/lib/supabase/server";
 import { AppShell } from "@/components/layout/app-shell";
-import AppLoading from "@/app/(app)/loading";
+import { DinoLoader } from "@/components/ui/dino-loader";
 import { makeDefaultReminder } from "@/lib/reminders";
 import { getJakartaTodayISO } from "@/lib/utils";
 import type {
@@ -201,8 +201,8 @@ export default function AuthenticatedAppLayout({
   return (
     <React.Suspense
       fallback={
-        <div className="min-h-screen bg-[var(--bg-canvas)] p-4 lg:p-6 max-w-[1400px] mx-auto">
-          <AppLoading />
+        <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-4 lg:p-6">
+          <DinoLoader />
         </div>
       }
     >
