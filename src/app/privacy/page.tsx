@@ -87,7 +87,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Data Keuangan yang Anda Input:</strong> nama rumah
                 tangga, wadah/rekening, alokasi tabungan, kategori, catatan
                 transaksi, pengingat (reminder), dan jadwal transaksi yang Anda
-                masukkan secara sukarela.
+                masukkan untuk pencatatan neraca keluarga.
               </li>
               <li>
                 <strong>Preferensi Perangkat:</strong> pilihan tema
@@ -113,7 +113,7 @@ export default function PrivacyPolicyPage() {
 
           <section className="space-y-2">
             <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-              3. Penyimpanan & Keamanan Data
+              3. Penyimpanan, Keamanan & Enkripsi End-to-End (E2EE)
             </h2>
             <p>
               Seluruh data transaksi dan konfigurasi rumah tangga disimpan di
@@ -121,6 +121,21 @@ export default function PrivacyPolicyPage() {
               <strong>Row Level Security (RLS)</strong>. Setiap anggota hanya
               dapat mengakses data milik rumah tangganya sendiri dan tidak dapat
               melihat data rumah tangga lain.
+            </p>
+            <p>
+              Selain isolasi RLS, NERUTA menyediakan fitur{" "}
+              <strong>Kunci Privasi Keluarga (Enkripsi AES-256-GCM)</strong> di
+              halaman Pengaturan. Ketika diaktifkan, deskripsi dan catatan
+              transaksi dienkripsi langsung di browser perangkat Anda sebelum
+              dikirim ke database. Kunci privasi tersebut hanya tersimpan di
+              perangkat anggota keluarga Anda dan tidak pernah dikirim ke server,
+              sehingga{" "}
+              <strong>
+                developer maupun pengelola database tidak dapat melihat atau
+                membaca isi deskripsi dan catatan transaksi yang telah
+                dienkripsi
+              </strong>{" "}
+              (<em>zero-knowledge</em>).
             </p>
           </section>
 

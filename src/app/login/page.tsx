@@ -99,9 +99,9 @@ export default function LoginPage() {
             />
 
             <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-md">
-              Catat arus kas keluarga dengan prinsip neraca seimbang. Pisahkan
+              Catat arus kas rumah tangga dengan prinsip neraca seimbang. Pisahkan
               Freespace siap belanja dari tabungan berjangka, pantau saldo nyata
-              tiap rekening dan emas, lalu kelola bersama anggota rumah tangga.
+              tiap rekening/akun.
             </p>
           </section>
 
