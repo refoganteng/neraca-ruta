@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { useTheme } from "@/components/theme-provider";
 import { CreatorFooter } from "@/components/layout/creator-footer";
+import { DinoLoader } from "@/components/ui/dino-loader";
 import { cn, getJakartaTodayISO } from "@/lib/utils";
 import type { CategoryType, FamilyRole, InstitutionType } from "@/types/database";
 
@@ -92,7 +93,47 @@ export default function OnboardingPage() {
 
   const [submitting, setSubmitting] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const [accessChecked, setAccessChecked] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    async function verifyAccess() {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        if (active) router.replace("/login");
+        return;
+      }
+
+      const { data: claimedHouseholdId } = await supabase.rpc(
+        "claim_household_invite"
+      );
+      if (claimedHouseholdId) {
+        if (active) router.replace("/");
+        return;
+      }
+
+      const { data: accessStatus, error } = await supabase.rpc(
+        "check_or_request_app_access"
+      );
+      if (
+        active &&
+        !error &&
+        (accessStatus === "pending" || accessStatus === "rejected")
+      ) {
+        router.replace("/menunggu-persetujuan");
+        return;
+      }
+      if (active) setAccessChecked(true);
+    }
+    void verifyAccess();
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -247,6 +288,14 @@ export default function OnboardingPage() {
     { id: 2 as const, label: "Wadah & Tabungan" },
     { id: 3 as const, label: "Kategori" },
   ];
+
+  if (!accessChecked) {
+    return (
+      <main className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center">
+        <DinoLoader message="Sabar ya, Kak! Dino sedang cek status akses..." />
+      </main>
+    );
+  }
 
   return (
     <main className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-hidden flex items-center justify-center p-4 sm:p-6">

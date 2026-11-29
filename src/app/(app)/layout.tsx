@@ -27,6 +27,17 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   }
 
   if (!ctx.household) {
+    try {
+      const supabase = await createClient();
+      const { data: accessStatus, error: accessErr } = await supabase.rpc(
+        "check_or_request_app_access"
+      );
+      if (!accessErr && (accessStatus === "pending" || accessStatus === "rejected")) {
+        redirect("/menunggu-persetujuan");
+      }
+    } catch {
+      // Fallback if approval table not yet migrated
+    }
     redirect("/onboarding");
   }
 

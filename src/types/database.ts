@@ -201,3 +201,17 @@ export interface ExecutedScheduleNotice {
   tx_type: ScheduledTxType;
   run_date: string;
 }
+
+export type AccessRequestStatus = "pending" | "approved" | "rejected";
+
+export interface AppAccessRequest {
+  id: string;
+  user_id: string | null;
+  email: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  status: AccessRequestStatus;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
