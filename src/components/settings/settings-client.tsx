@@ -4,6 +4,8 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
+  Eye,
+  EyeOff,
   KeyRound,
   LogOut,
   RefreshCw,
@@ -54,6 +56,7 @@ export function SettingsClient({
   const router = useRouter();
   const { hasKey, setPassphrase, clearPassphrase } = useHouseholdCrypto();
   const [e2eeInput, setE2eeInput] = React.useState("");
+  const [showE2eeInput, setShowE2eeInput] = React.useState(false);
   const isAdmin = currentMember?.access_role === "admin";
   const [hhName, setHhName] = React.useState(household.name);
   const [members, setMembers] = React.useState<HouseholdMember[]>(initialMembers);
@@ -446,19 +449,35 @@ export function SettingsClient({
               }}
               className="flex flex-col sm:flex-row gap-2.5"
             >
-              <Input
-                type="password"
-                aria-label="Kunci Privasi Keluarga"
-                placeholder={
-                  hasKey
-                    ? "Ganti kunci privasi keluarga..."
-                    : "Masukkan PIN / frasa sandi keluarga (min. 4 karakter)"
-                }
-                minLength={4}
-                value={e2eeInput}
-                onChange={(e) => setE2eeInput(e.target.value)}
-                className="flex-1"
-              />
+              <div className="relative flex-1">
+                <Input
+                  type={showE2eeInput ? "text" : "password"}
+                  aria-label="Kunci Privasi Keluarga"
+                  placeholder={
+                    hasKey
+                      ? "Ganti kunci privasi keluarga..."
+                      : "Masukkan PIN / frasa sandi keluarga (min. 4 karakter)"
+                  }
+                  minLength={4}
+                  value={e2eeInput}
+                  onChange={(e) => setE2eeInput(e.target.value)}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowE2eeInput((v) => !v)}
+                  aria-label={
+                    showE2eeInput ? "Sembunyikan sandi" : "Lihat sandi"
+                  }
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
+                >
+                  {showE2eeInput ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
               <Button type="submit" disabled={e2eeInput.trim().length < 4}>
                 {hasKey ? "Perbarui Kunci" : "Aktifkan Enkripsi"}
               </Button>

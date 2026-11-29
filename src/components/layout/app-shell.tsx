@@ -37,6 +37,7 @@ import {
 import { ScheduledTopbarMenu } from "@/components/scheduled/scheduled-topbar-menu";
 import { PrivacyToggleButton } from "@/components/layout/privacy-toggle-button";
 import { CryptoProvider } from "@/components/crypto/crypto-provider";
+import { FamilyKeyPromptModal } from "@/components/crypto/family-key-prompt-modal";
 import type {
   AccountWithBalance,
   ExecutedScheduleNotice,
@@ -533,6 +534,9 @@ function AppShellInner({
 
       {/* Auto-triggered Monthly Reminder Popup */}
       <ReminderPopup />
+
+      {/* First-login Family Encryption Key Prompt (exempt for Super Admin) */}
+      <FamilyKeyPromptModal householdName={household.name} />
     </div>
   );
 }

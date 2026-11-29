@@ -2,7 +2,15 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Clock, LogOut, Moon, RefreshCw, ShieldAlert, Sun } from "lucide-react";
+import {
+  Clock,
+  LogOut,
+  MessageCircle,
+  Moon,
+  RefreshCw,
+  ShieldAlert,
+  Sun,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/primitives";
@@ -81,6 +89,15 @@ export default function MenungguPersetujuanPage() {
       setSigningOut(false);
     }
   };
+
+  const waNumber =
+    process.env.NEXT_PUBLIC_ADMIN_WHATSAPP || "6285172326292";
+  const accountLabel = email || "(email Google saya)";
+  const waMessage =
+    status === "rejected"
+      ? `Halo Admin NERUTA, akun Google saya (${accountLabel}) sebelumnya belum disetujui. Saya ingin meminta konfirmasi izin akses untuk menggunakan aplikasi NERUTA. Terima kasih!`
+      : `Halo Admin NERUTA, saya ingin meminta izin akses untuk menggunakan aplikasi NERUTA dengan akun Google: ${accountLabel}. Terima kasih!`;
+  const waHref = `https://wa.me/${waNumber}?text=${encodeURIComponent(waMessage)}`;
 
   return (
     <main className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-hidden flex items-center justify-center p-4 sm:p-6">
@@ -161,29 +178,42 @@ export default function MenungguPersetujuanPage() {
             ) : null}
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
-            <Button
-              type="button"
-              onClick={() => void checkAccess(true)}
-              disabled={checking || signingOut}
-              className="w-full sm:w-auto"
+          <div className="space-y-2.5 pt-2">
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#15803D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2"
             >
-              <RefreshCw
-                className={`h-4 w-4 ${checking ? "animate-spin" : ""}`}
-                aria-hidden="true"
-              />
-              {checking ? "Memeriksa..." : "Cek Status Persetujuan"}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleSignOut}
-              disabled={signingOut || checking}
-              className="w-full sm:w-auto text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-tint)]"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              {signingOut ? "Keluar..." : "Keluar / Ganti Akun"}
-            </Button>
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              Minta Izin Admin via WhatsApp
+            </a>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void checkAccess(true)}
+                disabled={checking || signingOut}
+                className="w-full sm:flex-1"
+              >
+                <RefreshCw
+                  className={`h-4 w-4 ${checking ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                {checking ? "Memeriksa..." : "Cek Status Persetujuan"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleSignOut}
+                disabled={signingOut || checking}
+                className="w-full sm:flex-1 text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-tint)]"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                {signingOut ? "Keluar..." : "Keluar / Ganti Akun"}
+              </Button>
+            </div>
           </div>
         </div>
 
