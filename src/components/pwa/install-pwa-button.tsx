@@ -24,7 +24,7 @@ function getStandaloneSnapshot() {
   );
 }
 
-export function InstallPwaButton() {
+export function InstallPwaButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const isStandalone = React.useSyncExternalStore(
     subscribeStandalone,
     getStandaloneSnapshot,
@@ -79,14 +79,19 @@ export function InstallPwaButton() {
     <>
       <Button
         type="button"
-        variant="outline"
-        size="sm"
+        variant={iconOnly ? "ghost" : "outline"}
+        size={iconOnly ? "icon" : "sm"}
         onClick={handleInstallClick}
-        className="h-9 rounded-xl px-2.5 sm:px-3 gap-1.5 text-xs"
+        aria-label="Install aplikasi NERUTA"
+        className={
+          iconOnly
+            ? "h-9 w-9 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            : "h-9 rounded-xl px-2.5 sm:px-3 gap-1.5 text-xs"
+        }
         title="Install NERUTA sebagai aplikasi shortcut di HP/Desktop"
       >
-        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-        <span className="hidden sm:inline">Install App</span>
+        <Download className={iconOnly ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden="true" />
+        {!iconOnly ? <span>Install App</span> : null}
       </Button>
 
       <Modal

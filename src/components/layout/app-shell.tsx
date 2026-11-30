@@ -430,7 +430,7 @@ function AppShellInner({
                 schedules={initialSchedules}
                 justExecuted={justExecutedSchedules}
               />
-              <InstallPwaButton />
+              <InstallPwaButton iconOnly />
             </div>
 
             <Button
@@ -442,7 +442,7 @@ function AppShellInner({
                 theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"
               }
               title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
-              className="h-9 w-9"
+              className="h-9 w-9 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
               {theme === "dark" ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />

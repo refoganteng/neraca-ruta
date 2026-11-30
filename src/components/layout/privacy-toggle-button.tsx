@@ -61,22 +61,16 @@ export function PrivacyToggleButton() {
           : "Nominal tampil. Klik untuk menyembunyikan."
       }
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-xl border px-2.5 sm:px-3 h-9 text-xs font-medium transition-colors shrink-0",
+        "inline-flex items-center justify-center rounded-xl border h-9 w-9 transition-colors shrink-0",
         isHidden
           ? "border-[var(--accent-solid)]/45 bg-[var(--accent-tint)] text-[var(--accent-text)] hover:border-[var(--accent-solid)]"
           : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
       )}
     >
       {isHidden ? (
-        <>
-          <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className="hidden md:inline whitespace-nowrap">Tampilkan</span>
-        </>
+        <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
       ) : (
-        <>
-          <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className="hidden md:inline whitespace-nowrap">Sembunyikan</span>
-        </>
+        <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />
       )}
     </button>
   );

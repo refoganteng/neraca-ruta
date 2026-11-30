@@ -9,6 +9,8 @@ import {
   SCHEDULE_FREQUENCY_LABELS,
 } from "@/lib/scheduled";
 import { DecryptedText } from "@/components/crypto/crypto-provider";
+import { Modal } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
 import type {
   ExecutedScheduleNotice,
   ScheduledTransactionItem,
@@ -42,84 +44,77 @@ export function ScheduledTopbarMenu({
     : upcomingOrPendingCount;
 
   return (
-    <div
-      className="relative"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
-      <Link
-        href="/terjadwal"
-        onClick={() => {
-          if (hasNewExecuted) setDismissedNotice(true);
-        }}
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={
+          hasNewExecuted
+            ? `${justExecuted.length} transaksi terjadwal baru dijalankan`
+            : "Lihat antrean transaksi terjadwal"
+        }
+        title={
+          hasNewExecuted
+            ? `${justExecuted.length} transaksi terjadwal baru dijalankan hari ini`
+            : upcomingOrPendingCount > 0
+              ? `Transaksi Terjadwal (${upcomingOrPendingCount} antrean)`
+              : "Transaksi Terjadwal"
+        }
         className={cn(
-          "inline-flex items-center gap-2 rounded-xl border px-2.5 sm:px-3 h-9 text-xs font-medium transition-colors",
+          "relative inline-flex items-center justify-center rounded-xl border h-9 w-9 transition-colors shrink-0",
           hasNewExecuted
             ? "border-[var(--accent-solid)]/50 bg-[var(--accent-tint)] text-[var(--accent-text)]"
             : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
         )}
-        title="Lihat antrean & kelola transaksi terjadwal"
       >
-        <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="hidden md:inline whitespace-nowrap">
-          {hasNewExecuted
-            ? `${justExecuted.length} Terjadwal Dijalankan`
-            : "Transaksi Terjadwal"}
-        </span>
+        <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
         {badgeCount > 0 ? (
           <span
             className={cn(
-              "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums privacy-keep",
+              "absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums privacy-keep ring-2 ring-[var(--bg-surface)]",
               hasNewExecuted
                 ? "bg-[var(--accent-solid)] text-white"
-                : "bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                : "bg-[var(--saving-fill)] text-[#1F1B16]"
             )}
           >
-            {badgeCount}
+            {badgeCount > 99 ? "99+" : badgeCount}
           </span>
         ) : null}
-      </Link>
+      </button>
 
-      {/* Hover Popover: -10 days to +20 days */}
-      {open ? (
-        <div className="absolute right-0 top-full pt-2 z-50 w-[310px] sm:w-[350px]">
-          <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-semibold text-[var(--text-primary)]">
-                  Antrean Terjadwal (-10 hr s.d. +20 hr)
-                </p>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  {upcomingOrPendingCount > 0
-                    ? `${upcomingOrPendingCount} jadwal akan datang / menunggu saldo`
-                    : "Tidak ada antrean dalam 20 hari ke depan"}
-                </p>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        centered
+        title="Antrean Transaksi Terjadwal"
+        description={
+          upcomingOrPendingCount > 0
+            ? `${upcomingOrPendingCount} jadwal akan datang atau menunggu saldo (-10 hr s.d. +20 hr)`
+            : "Pantauan jadwal otomatis -10 hari s.d. +20 hari dari hari ini"
+        }
+        className="sm:max-w-lg"
+      >
+        <div className="space-y-4">
+          {hasNewExecuted ? (
+            <div className="rounded-xl border border-[var(--accent-solid)]/30 bg-[var(--accent-tint)] p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  Baru dijalankan otomatis hari ini
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDismissedNotice(true)}
+                  className="text-[11px] font-medium text-[var(--accent-text)] hover:underline"
+                >
+                  Tandai dibaca
+                </button>
               </div>
-              <CalendarClock
-                className="h-4 w-4 text-[var(--text-muted)] shrink-0"
-                aria-hidden="true"
-              />
-            </div>
-
-            {hasNewExecuted ? (
-              <div className="px-4 py-2.5 bg-[var(--accent-tint)] border-b border-[var(--accent-solid)]/25 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent-text)]">
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Baru dijalankan otomatis hari ini
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setDismissedNotice(true)}
-                    className="text-[10px] text-[var(--accent-text)] underline"
-                  >
-                    Tutup
-                  </button>
-                </div>
+              <div className="space-y-1.5">
                 {justExecuted.map((ex, i) => (
                   <div
                     key={`${ex.id}-${i}`}
-                    className="flex items-center justify-between gap-2 text-[11px]"
+                    className="flex items-center justify-between gap-2 text-xs"
                   >
                     <span className="text-[var(--text-primary)] truncate">
                       <DecryptedText value={ex.description} />
@@ -130,12 +125,15 @@ export function ScheduledTopbarMenu({
                   </div>
                 ))}
               </div>
-            ) : null}
+            </div>
+          ) : null}
 
-            <div className="max-h-72 overflow-y-auto divide-y divide-[var(--border-default)]">
+          <div className="rounded-xl border border-[var(--border-default)] overflow-hidden">
+            <div className="max-h-80 overflow-y-auto divide-y divide-[var(--border-default)]">
               {queue.length === 0 ? (
-                <p className="px-4 py-6 text-center text-xs text-[var(--text-muted)]">
-                  Belum ada transaksi terjadwal dalam 10 hari terakhir maupun 20 hari ke depan.
+                <p className="px-4 py-8 text-center text-xs text-[var(--text-muted)]">
+                  Belum ada transaksi terjadwal dalam 10 hari terakhir maupun 20
+                  hari ke depan.
                 </p>
               ) : (
                 queue.map((item, idx) => {
@@ -150,7 +148,7 @@ export function ScheduledTopbarMenu({
                     <div
                       key={`${item.scheduleId}-${item.date}-${item.status}-${idx}`}
                       className={cn(
-                        "px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[var(--bg-subtle)]/50",
+                        "px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--bg-subtle)]/50",
                         isExecuted && "opacity-65"
                       )}
                     >
@@ -171,7 +169,7 @@ export function ScheduledTopbarMenu({
                             <DecryptedText value={item.description} />
                           </p>
                         </div>
-                        <p className="text-[11px] text-[var(--text-muted)]">
+                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                           {formatDateID(item.date)} •{" "}
                           {isExecuted
                             ? "Sudah jalan"
@@ -198,20 +196,32 @@ export function ScheduledTopbarMenu({
                 })
               )}
             </div>
+          </div>
 
-            <div className="px-4 py-2.5 border-t border-[var(--border-default)] bg-[var(--bg-subtle)]/40">
-              <Link
-                href="/terjadwal"
-                onClick={() => setOpen(false)}
-                className="inline-flex items-center justify-between w-full text-xs font-semibold text-[var(--accent-text)] hover:underline"
-              >
-                <span>Kelola Transaksi Terjadwal</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </div>
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setOpen(false)}
+              className="w-full sm:w-auto"
+            >
+              Tutup
+            </Button>
+            <Link
+              href="/terjadwal"
+              onClick={() => {
+                if (hasNewExecuted) setDismissedNotice(true);
+                setOpen(false);
+              }}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white hover:opacity-90 transition-opacity w-full sm:w-auto"
+            >
+              <span>Kelola Transaksi Terjadwal</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
         </div>
-      ) : null}
-    </div>
+      </Modal>
+    </>
   );
 }

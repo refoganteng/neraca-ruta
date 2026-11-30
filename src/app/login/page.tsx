@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/primitives";
 import { useTheme } from "@/components/theme-provider";
 import { CreatorFooter } from "@/components/layout/creator-footer";
+import { DownloadGuideButton } from "@/components/guide/download-guide-button";
 
 export default function LoginPage() {
   const [loading, setLoading] = React.useState(false);
@@ -184,6 +185,13 @@ export default function LoginPage() {
               </svg>
               {loading ? "Mengarahkan ke Google..." : "Masuk dengan Google"}
             </Button>
+
+            <DownloadGuideButton
+              variant="outline"
+              size="default"
+              label="Download Panduan Pengguna (PDF)"
+              className="w-full h-10 text-xs font-semibold rounded-xl"
+            />
 
             <p className="text-[11px] text-[var(--text-muted)] leading-relaxed text-center md:text-left">
               Dengan masuk, Anda menyetujui{" "}
