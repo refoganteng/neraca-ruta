@@ -94,9 +94,9 @@ export function QuickEntryClient({
   );
 
   const [tab, setTab] = React.useState<QuickTab>("expense");
-  const [moveMode, setMoveMode] = React.useState<"transfer_fs" | "transfer_sv" | "reallocate">(
-    "transfer_fs"
-  );
+  const [moveMode, setMoveMode] = React.useState<
+    "transfer_fs" | "transfer_sv" | "withdraw_sv"
+  >("transfer_fs");
   const [date, setDate] = React.useState(() => getJakartaTodayISO());
   const [amount, setAmount] = React.useState("");
   const [description, setDescription] = React.useState("");
@@ -135,24 +135,47 @@ export function QuickEntryClient({
     (tab === "saving" && selectedTargetAccount?.institution_type === "gold") ||
     (tab === "expense" && selectedSourceAccount?.institution_type === "gold");
 
+  const selectedSourceGoal = React.useMemo(
+    () => goals.find((g) => g.id === sourceGoalId),
+    [goals, sourceGoalId]
+  );
+  const selectedTargetGoal = React.useMemo(
+    () => goals.find((g) => g.id === targetGoalId),
+    [goals, targetGoalId]
+  );
+
   const parsedNumericAmount = parseInt(amount.replace(/[^\d]/g, ""), 10) || 0;
   const needsSourceBalanceCheck =
-    tab === "expense" ||
-    tab === "saving" ||
-    (tab === "move" && moveMode !== "reallocate");
+    tab === "expense" || tab === "saving" || tab === "move";
+  const needsSourceGoalBalanceCheck =
+    isExpenseFromSaving ||
+    (tab === "move" &&
+      (moveMode === "transfer_sv" || moveMode === "withdraw_sv"));
   const availableSourceBalance = Number(selectedSourceAccount?.balance ?? 0);
-  const isInsufficientBalance =
+  const availableSourceGoalBalance = Number(
+    selectedSourceGoal?.current_amount ?? 0
+  );
+  const isInsufficientAccountBalance =
     needsSourceBalanceCheck &&
     Boolean(selectedSourceAccount) &&
     parsedNumericAmount > 0 &&
     parsedNumericAmount > availableSourceBalance;
-  const balanceShortfall = isInsufficientBalance
+  const isInsufficientGoalBalance =
+    needsSourceGoalBalanceCheck &&
+    Boolean(selectedSourceGoal) &&
+    parsedNumericAmount > 0 &&
+    parsedNumericAmount > availableSourceGoalBalance;
+  const isInsufficientBalance =
+    isInsufficientAccountBalance || isInsufficientGoalBalance;
+  const balanceShortfall = isInsufficientAccountBalance
     ? parsedNumericAmount - availableSourceBalance
-    : 0;
+    : isInsufficientGoalBalance
+      ? parsedNumericAmount - availableSourceGoalBalance
+      : 0;
 
   const applyDefaults = (
     nextTab: QuickTab,
-    nextMove: "transfer_fs" | "transfer_sv" | "reallocate" = moveMode
+    nextMove: "transfer_fs" | "transfer_sv" | "withdraw_sv" = moveMode
   ) => {
     if (nextTab === "expense") {
       setSourceAccountId(freespaceAccounts[0]?.id ?? accounts[0]?.id ?? "");
@@ -172,11 +195,12 @@ export function QuickEntryClient({
       } else if (nextMove === "transfer_sv") {
         setSourceAccountId(savingAccounts[0]?.id ?? "");
         setTargetAccountId(savingAccounts[1]?.id ?? savingAccounts[0]?.id ?? "");
+        setSourceGoalId(goals[0]?.id ?? "");
+        setTargetGoalId(goals[0]?.id ?? "");
       } else {
         setSourceAccountId(savingAccounts[0]?.id ?? "");
-        setTargetAccountId(savingAccounts[0]?.id ?? "");
         setSourceGoalId(goals[0]?.id ?? "");
-        setTargetGoalId(goals[1]?.id ?? goals[0]?.id ?? "");
+        setTargetAccountId(freespaceAccounts[0]?.id ?? "");
       }
     }
   };
@@ -193,9 +217,15 @@ export function QuickEntryClient({
       return;
     }
 
-    if (isInsufficientBalance && selectedSourceAccount) {
+    if (isInsufficientAccountBalance && selectedSourceAccount) {
       setErrorMsg(
         `Saldo wadah "${selectedSourceAccount.name}" tidak mencukupi (tersedia ${formatIDR(availableSourceBalance)}).`
+      );
+      return;
+    }
+    if (isInsufficientGoalBalance && selectedSourceGoal) {
+      setErrorMsg(
+        `Saldo alokasi "${selectedSourceGoal.name}" tidak mencukupi (tersedia ${formatIDR(availableSourceGoalBalance)}).`
       );
       return;
     }
@@ -261,21 +291,50 @@ export function QuickEntryClient({
           target_goal_id: targetGoalId,
         };
       } else if (tab === "move") {
-        if (moveMode === "reallocate") {
-          payload = {
-            ...payload,
-            type: "reallocate",
-            source_account_id: sourceAccountId || null,
-            target_account_id: targetAccountId || sourceAccountId || null,
-            source_goal_id: sourceGoalId,
-            target_goal_id: targetGoalId,
-          };
-        } else {
+        if (moveMode === "transfer_fs") {
+          if (!sourceAccountId || !targetAccountId || sourceAccountId === targetAccountId) {
+            throw new Error("Pilih dua wadah Freespace yang berbeda.");
+          }
           payload = {
             ...payload,
             type: "transfer",
             source_account_id: sourceAccountId,
             target_account_id: targetAccountId,
+            source_goal_id: null,
+            target_goal_id: null,
+          };
+        } else if (moveMode === "transfer_sv") {
+          if (!sourceAccountId || !targetAccountId || !sourceGoalId || !targetGoalId) {
+            throw new Error(
+              "Lengkapi wadah dan alokasi tabungan untuk sumber maupun tujuan."
+            );
+          }
+          if (sourceAccountId === targetAccountId && sourceGoalId === targetGoalId) {
+            throw new Error(
+              "Sumber dan tujuan tabungan harus berbeda (wadah atau alokasinya)."
+            );
+          }
+          payload = {
+            ...payload,
+            type: "transfer",
+            source_account_id: sourceAccountId,
+            target_account_id: targetAccountId,
+            source_goal_id: sourceGoalId,
+            target_goal_id: targetGoalId,
+          };
+        } else {
+          if (!sourceAccountId || !sourceGoalId || !targetAccountId) {
+            throw new Error(
+              "Pilih wadah tabungan asal, alokasi asal, dan wadah Freespace tujuan."
+            );
+          }
+          payload = {
+            ...payload,
+            type: "transfer",
+            source_account_id: sourceAccountId,
+            target_account_id: targetAccountId,
+            source_goal_id: sourceGoalId,
+            target_goal_id: null,
           };
         }
       }
@@ -402,11 +461,11 @@ export function QuickEntryClient({
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {tab === "move" ? (
               <div className="space-y-1">
-                <Label>Jenis Mutasi</Label>
+                <Label>Jenis Pindah</Label>
                 <ShadcnSelect
                   value={moveMode}
                   onValueChange={(v) => {
-                    const next = v as "transfer_fs" | "transfer_sv" | "reallocate";
+                    const next = v as "transfer_fs" | "transfer_sv" | "withdraw_sv";
                     setMoveMode(next);
                     applyDefaults("move", next);
                   }}
@@ -415,9 +474,15 @@ export function QuickEntryClient({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="transfer_fs">Pindah Wadah Freespace</SelectItem>
-                    <SelectItem value="transfer_sv">Pindah Wadah Tabungan</SelectItem>
-                    <SelectItem value="reallocate">Tukar Alokasi Tabungan</SelectItem>
+                    <SelectItem value="transfer_fs">
+                      Pindah Antar Freespace
+                    </SelectItem>
+                    <SelectItem value="transfer_sv">
+                      Pindah Antar Tabungan (Wadah &amp; Alokasi)
+                    </SelectItem>
+                    <SelectItem value="withdraw_sv">
+                      Tabungan ke Freespace (Ambil Tabungan)
+                    </SelectItem>
                   </SelectContent>
                 </ShadcnSelect>
               </div>
@@ -628,43 +693,10 @@ export function QuickEntryClient({
             ) : null}
 
             {tab === "move" ? (
-              moveMode === "reallocate" ? (
+              moveMode === "transfer_fs" ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label>Dari Alokasi</Label>
-                    <ShadcnSelect value={sourceGoalId} onValueChange={setSourceGoalId}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {goals.map((g) => (
-                          <SelectItem key={g.id} value={g.id}>
-                            {g.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </ShadcnSelect>
-                  </div>
-                  <div className="space-y-1">
-                    <Label>Ke Alokasi</Label>
-                    <ShadcnSelect value={targetGoalId} onValueChange={setTargetGoalId}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {goals.map((g) => (
-                          <SelectItem key={g.id} value={g.id}>
-                            {g.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </ShadcnSelect>
-                  </div>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label>Dari Wadah</Label>
+                  <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3 space-y-1.5">
+                    <Label>Sumber (Freespace)</Label>
                     <ShadcnSelect
                       value={sourceAccountId}
                       onValueChange={setSourceAccountId}
@@ -673,18 +705,24 @@ export function QuickEntryClient({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {(moveMode === "transfer_fs" ? freespaceAccounts : savingAccounts).map(
-                          (a) => (
-                            <SelectItem key={a.id} value={a.id}>
-                              {a.name}
-                            </SelectItem>
-                          )
-                        )}
+                        {freespaceAccounts.map((a) => (
+                          <SelectItem key={a.id} value={a.id}>
+                            {a.name}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </ShadcnSelect>
+                    {selectedSourceAccount ? (
+                      <p className="text-[11px] text-[var(--text-secondary)]">
+                        Saldo sumber:{" "}
+                        <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                          {formatIDR(availableSourceBalance)}
+                        </span>
+                      </p>
+                    ) : null}
                   </div>
-                  <div className="space-y-1">
-                    <Label>Ke Wadah</Label>
+                  <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3 space-y-1.5">
+                    <Label>Tujuan (Freespace)</Label>
                     <ShadcnSelect
                       value={targetAccountId}
                       onValueChange={setTargetAccountId}
@@ -693,15 +731,220 @@ export function QuickEntryClient({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {(moveMode === "transfer_fs" ? freespaceAccounts : savingAccounts).map(
-                          (a) => (
+                        {freespaceAccounts.map((a) => (
+                          <SelectItem key={a.id} value={a.id}>
+                            {a.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </ShadcnSelect>
+                    {selectedTargetAccount ? (
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        Saldo saat ini:{" "}
+                        <span className="font-medium tabular-nums text-[var(--text-secondary)]">
+                          {formatIDR(selectedTargetAccount.balance)}
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : moveMode === "transfer_sv" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3 space-y-2.5">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">
+                      Sumber Tabungan
+                    </p>
+                    <div className="space-y-1">
+                      <Label>Wadah Tabungan Asal</Label>
+                      <ShadcnSelect
+                        value={sourceAccountId}
+                        onValueChange={setSourceAccountId}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {savingAccounts.map((a) => (
                             <SelectItem key={a.id} value={a.id}>
                               {a.name}
                             </SelectItem>
-                          )
-                        )}
-                      </SelectContent>
-                    </ShadcnSelect>
+                          ))}
+                        </SelectContent>
+                      </ShadcnSelect>
+                      {selectedSourceAccount ? (
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          Saldo wadah:{" "}
+                          <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                            {formatIDR(availableSourceBalance)}
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Alokasi Asal</Label>
+                      <ShadcnSelect value={sourceGoalId} onValueChange={setSourceGoalId}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {goals.map((g) => (
+                            <SelectItem key={g.id} value={g.id}>
+                              {g.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </ShadcnSelect>
+                      {selectedSourceGoal ? (
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          Saldo alokasi:{" "}
+                          <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                            {formatIDR(availableSourceGoalBalance)}
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3 space-y-2.5">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">
+                      Tujuan Tabungan
+                    </p>
+                    <div className="space-y-1">
+                      <Label>Wadah Tabungan Tujuan</Label>
+                      <ShadcnSelect
+                        value={targetAccountId}
+                        onValueChange={setTargetAccountId}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {savingAccounts.map((a) => (
+                            <SelectItem key={a.id} value={a.id}>
+                              {a.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </ShadcnSelect>
+                      {selectedTargetAccount ? (
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Saldo saat ini:{" "}
+                          <span className="font-medium tabular-nums text-[var(--text-secondary)]">
+                            {formatIDR(selectedTargetAccount.balance)}
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Alokasi Tujuan</Label>
+                      <ShadcnSelect value={targetGoalId} onValueChange={setTargetGoalId}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {goals.map((g) => (
+                            <SelectItem key={g.id} value={g.id}>
+                              {g.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </ShadcnSelect>
+                      {selectedTargetGoal ? (
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Saldo saat ini:{" "}
+                          <span className="font-medium tabular-nums text-[var(--text-secondary)]">
+                            {formatIDR(selectedTargetGoal.current_amount)}
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3 space-y-2.5">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">
+                      Sumber Tabungan
+                    </p>
+                    <div className="space-y-1">
+                      <Label>Wadah Tabungan Asal</Label>
+                      <ShadcnSelect
+                        value={sourceAccountId}
+                        onValueChange={setSourceAccountId}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {savingAccounts.map((a) => (
+                            <SelectItem key={a.id} value={a.id}>
+                              {a.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </ShadcnSelect>
+                      {selectedSourceAccount ? (
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          Saldo wadah:{" "}
+                          <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                            {formatIDR(availableSourceBalance)}
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Alokasi Asal</Label>
+                      <ShadcnSelect value={sourceGoalId} onValueChange={setSourceGoalId}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {goals.map((g) => (
+                            <SelectItem key={g.id} value={g.id}>
+                              {g.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </ShadcnSelect>
+                      {selectedSourceGoal ? (
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          Saldo alokasi:{" "}
+                          <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                            {formatIDR(availableSourceGoalBalance)}
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3 space-y-2.5">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">
+                      Tujuan Freespace
+                    </p>
+                    <div className="space-y-1">
+                      <Label>Wadah Freespace Tujuan</Label>
+                      <ShadcnSelect
+                        value={targetAccountId}
+                        onValueChange={setTargetAccountId}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {freespaceAccounts.map((a) => (
+                            <SelectItem key={a.id} value={a.id}>
+                              {a.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </ShadcnSelect>
+                      {selectedTargetAccount ? (
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Saldo saat ini:{" "}
+                          <span className="font-medium tabular-nums text-[var(--text-secondary)]">
+                            {formatIDR(selectedTargetAccount.balance)}
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               )
@@ -758,23 +1001,40 @@ export function QuickEntryClient({
               </div>
             ) : null}
 
-            {isInsufficientBalance && selectedSourceAccount ? (
+            {isInsufficientBalance ? (
               <div
                 role="alert"
                 className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3 text-xs text-[var(--danger-text)] flex items-start gap-2"
               >
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
-                  Saldo wadah <strong>{selectedSourceAccount.name}</strong> tidak mencukupi.
-                  Tersedia{" "}
-                  <strong className="tabular-nums">
-                    {formatIDR(availableSourceBalance)}
-                  </strong>{" "}
-                  (kurang{" "}
-                  <strong className="tabular-nums">
-                    {formatIDR(balanceShortfall)}
-                  </strong>
-                  ).
+                  {isInsufficientAccountBalance && selectedSourceAccount ? (
+                    <>
+                      Saldo wadah <strong>{selectedSourceAccount.name}</strong> tidak
+                      mencukupi. Tersedia{" "}
+                      <strong className="tabular-nums">
+                        {formatIDR(availableSourceBalance)}
+                      </strong>{" "}
+                      (kurang{" "}
+                      <strong className="tabular-nums">
+                        {formatIDR(balanceShortfall)}
+                      </strong>
+                      ).
+                    </>
+                  ) : selectedSourceGoal ? (
+                    <>
+                      Saldo alokasi <strong>{selectedSourceGoal.name}</strong> tidak
+                      mencukupi. Tersedia{" "}
+                      <strong className="tabular-nums">
+                        {formatIDR(availableSourceGoalBalance)}
+                      </strong>{" "}
+                      (kurang{" "}
+                      <strong className="tabular-nums">
+                        {formatIDR(balanceShortfall)}
+                      </strong>
+                      ).
+                    </>
+                  ) : null}
                 </span>
               </div>
             ) : null}

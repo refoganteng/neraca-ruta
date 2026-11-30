@@ -85,9 +85,13 @@ export function computeCumulativeSavingsSeries(
       const tx = sorted[cursor];
       if (
         tx.target_goal_id &&
-        ["opening_balance", "saving_deposit", "reallocate", "investment_return"].includes(
-          tx.type
-        )
+        [
+          "opening_balance",
+          "saving_deposit",
+          "reallocate",
+          "investment_return",
+          "transfer",
+        ].includes(tx.type)
       ) {
         running.set(
           tx.target_goal_id,
