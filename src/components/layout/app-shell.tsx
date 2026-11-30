@@ -495,12 +495,6 @@ function AppShellInner({
                   {initials}
                 </div>
               )}
-              {pendingAccessCount > 0 ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[var(--danger-solid)] ring-2 ring-[var(--bg-surface)]"
-                />
-              ) : null}
             </Link>
 
             {/* Desktop: Name + Role + Google Avatar + Logout */}

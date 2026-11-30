@@ -13,17 +13,14 @@ import { DownloadGuideButton } from "@/components/guide/download-guide-button";
 export default function TentangPage() {
   return (
     <div className="w-full space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            Tentang NERUTA
-          </h1>
-          <p className="text-xs text-[var(--text-muted)]">
-            Informasi aplikasi, panduan pengguna lengkap, kebijakan privasi, dan
-            ketentuan layanan.
-          </p>
-        </div>
-        <DownloadGuideButton className="w-full sm:w-auto rounded-xl" />
+      <div>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+          Tentang NERUTA
+        </h1>
+        <p className="text-xs text-[var(--text-muted)]">
+          Informasi aplikasi, panduan pengguna lengkap, kebijakan privasi, dan
+          ketentuan layanan.
+        </p>
       </div>
 
       {/* Main Brand & Description Card (Full Width) */}
@@ -56,8 +53,8 @@ export default function TentangPage() {
               : memisahkan dana siap belanja (Freespace) dari dana tabungan
               berjangka, memantau saldo nyata tiap wadah rekening maupun emas,
               mengatur budget kategori, pengingat rutin, transaksi terjadwal,
-              enkripsi privasi rumah tangga (E2EE), hingga ekspor laporan PDF &amp;
-              Excel secara lokal.
+              enkripsi privasi rumah tangga (E2EE), hingga ekspor laporan PDF
+              &amp; Excel secara lokal.
             </p>
 
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-1 text-xs">
@@ -85,28 +82,28 @@ export default function TentangPage() {
         </CardContent>
       </Card>
 
-      {/* Guide + Legal Cards (3-column full width) */}
+      {/* Guide (Green Card) + Legal Cards (3-column full width) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="h-full border-[var(--accent-solid)]/35 bg-[var(--accent-tint)]/30">
+        <Card className="h-full bg-[#CFE8AE] dark:bg-[#1E3814] border-[#8CC34B] dark:border-[#4D7C0F]">
           <CardContent className="p-5 h-full flex flex-col justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="h-9 w-9 rounded-xl bg-[var(--accent-solid)] text-white flex items-center justify-center">
+              <div className="h-9 w-9 rounded-xl bg-[#365314] dark:bg-[#84CC16] text-white dark:text-[#161916] flex items-center justify-center">
                 <BookOpen className="h-4 w-4" aria-hidden="true" />
               </div>
-              <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
+              <h3 className="font-display text-sm font-bold text-[#161916] dark:text-[#F2F5F0]">
                 Panduan Pengguna Lengkap (PDF)
               </h3>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Pelajari seluruh fitur NERUTA: onboarding, Sandi Rumah Tangga E2EE,
-                transaksi 3 mode pindah, jadwal otomatis, balancing, tabungan,
-                reminder, hingga laporan PDF/Excel.
+              <p className="text-xs text-[#365314] dark:text-[#C5D8B8] leading-relaxed">
+                Pelajari seluruh fitur NERUTA: onboarding, Sandi Rumah Tangga
+                E2EE, transaksi 3 mode pindah, jadwal otomatis, balancing,
+                tabungan, reminder, hingga laporan PDF/Excel.
               </p>
             </div>
             <DownloadGuideButton
               variant="default"
               size="sm"
-              label="Unduh Panduan (PDF)"
-              className="w-full rounded-xl"
+              label="Download Panduan (PDF)"
+              className="w-full rounded-xl bg-[#365314] hover:bg-[#29400F] text-white dark:bg-[#65A30D] dark:hover:bg-[#4D7C0F] dark:text-[#0E110E] font-semibold"
             />
           </CardContent>
         </Card>

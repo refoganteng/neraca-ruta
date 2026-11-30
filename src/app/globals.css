@@ -190,6 +190,30 @@ html:not(.privacy-hidden) canvas {
   }
 }
 
+@keyframes dinoBarFill {
+  0% {
+    width: 12%;
+  }
+  55% {
+    width: 88%;
+  }
+  85% {
+    width: 96%;
+  }
+  100% {
+    width: 12%;
+  }
+}
+
+@keyframes dinoEggWobble {
+  0%, 100% {
+    transform: rotate(-10deg) translateY(0);
+  }
+  50% {
+    transform: rotate(10deg) translateY(-1.5px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

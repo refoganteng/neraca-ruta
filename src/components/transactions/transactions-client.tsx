@@ -26,6 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, Input, Skeleton } from "@/components/ui/primitives";
+import { DateFilterInput } from "@/components/ui/date-filter-input";
 import {
   ShadcnSelect,
   SelectContent,
@@ -521,21 +522,21 @@ export function TransactionsClient({
             />
           </div>
 
-          <Input
-            type="date"
-            aria-label="Dari tanggal"
+          <DateFilterInput
+            ariaLabel="Dari tanggal"
+            placeholder="dd/mm/yyyy"
             value={startDate}
-            onChange={(e) => {
-              setStartDate(e.target.value);
+            onChange={(next) => {
+              setStartDate(next);
               setPage(1);
             }}
           />
-          <Input
-            type="date"
-            aria-label="Sampai tanggal"
+          <DateFilterInput
+            ariaLabel="Sampai tanggal"
+            placeholder="dd/mm/yyyy"
             value={endDate}
-            onChange={(e) => {
-              setEndDate(e.target.value);
+            onChange={(next) => {
+              setEndDate(next);
               setPage(1);
             }}
           />
