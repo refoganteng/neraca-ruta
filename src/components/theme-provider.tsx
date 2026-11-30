@@ -56,6 +56,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     getServerSnapshot
   );
 
+  // Register Service Worker globally on all pages (including mobile & login) for Android PWA installability
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    }
+  }, []);
+
   const toggleTheme = React.useCallback(() => {
     const next: Theme = getClientSnapshot() === "dark" ? "light" : "dark";
     document.documentElement.classList.toggle("dark", next === "dark");
