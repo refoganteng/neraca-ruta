@@ -409,7 +409,7 @@ export function TransactionsClient({
       </div>
 
       {/* 3-Column Summary Grid: Pendapatan, Pengeluaran, Tabungan */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <button
           type="button"
           onClick={() => {
@@ -419,24 +419,25 @@ export function TransactionsClient({
             setPage(1);
           }}
           className={cn(
-            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#A7F3D0] dark:bg-[#0F3D2B] border-[#34D399] dark:border-[#1E825A]",
+            "text-left rounded-2xl border p-2.5 sm:p-4 space-y-1 sm:space-y-1.5 transition-all active:scale-[0.98] bg-[#A7F3D0] dark:bg-[#0F3D2B] border-[#34D399] dark:border-[#1E825A] min-w-0",
             activeTab === "income" && "ring-2 ring-[#047857] dark:ring-[#6EE7B7]"
           )}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#065F46] dark:text-[#6EE7B7]">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-[#065F46] dark:text-[#6EE7B7] truncate">
               Pendapatan
             </span>
             <ArrowDownLeft
-              className="h-4 w-4 text-[#065F46] dark:text-[#6EE7B7] shrink-0"
+              className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#065F46] dark:text-[#6EE7B7] shrink-0"
               aria-hidden="true"
             />
           </div>
-          <p className="font-display text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums">
-            {formatIDR(totals.income)}
+          <p className="font-display text-sm sm:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
+            <span className="sm:hidden">{formatIDR(totals.income, true)}</span>
+            <span className="hidden sm:inline">{formatIDR(totals.income)}</span>
           </p>
-          <p className="text-[11px] text-[#065F46] dark:text-[#A7F3D0]">
-            {totals.incomeCount} transaksi pada filter aktif
+          <p className="text-[10px] sm:text-[11px] text-[#065F46] dark:text-[#A7F3D0] truncate">
+            {totals.incomeCount} transaksi
           </p>
         </button>
 
@@ -449,24 +450,25 @@ export function TransactionsClient({
             setPage(1);
           }}
           className={cn(
-            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#FDBA9E] dark:bg-[#472213] border-[#F08A55] dark:border-[#9E4520]",
+            "text-left rounded-2xl border p-2.5 sm:p-4 space-y-1 sm:space-y-1.5 transition-all active:scale-[0.98] bg-[#FDBA9E] dark:bg-[#472213] border-[#F08A55] dark:border-[#9E4520] min-w-0",
             activeTab === "expense" && "ring-2 ring-[#9A3412] dark:ring-[#FDBA74]"
           )}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#9A3412] dark:text-[#FDBA74]">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-[#9A3412] dark:text-[#FDBA74] truncate">
               Pengeluaran
             </span>
             <ArrowUpRight
-              className="h-4 w-4 text-[#9A3412] dark:text-[#FDBA74] shrink-0"
+              className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#9A3412] dark:text-[#FDBA74] shrink-0"
               aria-hidden="true"
             />
           </div>
-          <p className="font-display text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums">
-            {formatIDR(totals.expense)}
+          <p className="font-display text-sm sm:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
+            <span className="sm:hidden">{formatIDR(totals.expense, true)}</span>
+            <span className="hidden sm:inline">{formatIDR(totals.expense)}</span>
           </p>
-          <p className="text-[11px] text-[#9A3412] dark:text-[#FED7AA]">
-            {totals.expenseCount} transaksi pada filter aktif
+          <p className="text-[10px] sm:text-[11px] text-[#9A3412] dark:text-[#FED7AA] truncate">
+            {totals.expenseCount} transaksi
           </p>
         </button>
 
@@ -479,24 +481,25 @@ export function TransactionsClient({
             setPage(1);
           }}
           className={cn(
-            "text-left rounded-2xl border p-4 space-y-1.5 transition-all bg-[#BFDBFE] dark:bg-[#152E52] border-[#60A5FA] dark:border-[#2E5FA3]",
+            "text-left rounded-2xl border p-2.5 sm:p-4 space-y-1 sm:space-y-1.5 transition-all active:scale-[0.98] bg-[#BFDBFE] dark:bg-[#152E52] border-[#60A5FA] dark:border-[#2E5FA3] min-w-0",
             activeTab === "saving" && "ring-2 ring-[#1E40AF] dark:ring-[#93C5FD]"
           )}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD] truncate">
               Tabungan
             </span>
             <PiggyBank
-              className="h-4 w-4 text-[#1E40AF] dark:text-[#93C5FD] shrink-0"
+              className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#1E40AF] dark:text-[#93C5FD] shrink-0"
               aria-hidden="true"
             />
           </div>
-          <p className="font-display text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums">
-            {formatIDR(totals.saving)}
+          <p className="font-display text-sm sm:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
+            <span className="sm:hidden">{formatIDR(totals.saving, true)}</span>
+            <span className="hidden sm:inline">{formatIDR(totals.saving)}</span>
           </p>
-          <p className="text-[11px] text-[#1E40AF] dark:text-[#BFDBFE]">
-            {totals.savingCount} setoran pada filter aktif
+          <p className="text-[10px] sm:text-[11px] text-[#1E40AF] dark:text-[#BFDBFE] truncate">
+            {totals.savingCount} setoran
           </p>
         </button>
       </div>

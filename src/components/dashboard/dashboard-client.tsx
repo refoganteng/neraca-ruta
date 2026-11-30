@@ -287,74 +287,83 @@ export function DashboardClient({
 
   return (
     <div className="space-y-5">
-      {/* Header + Period Picker + Primary Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Header + Period Picker + Primary Actions (Seamless Mobile & Desktop) */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             Ringkasan Neraca
           </h1>
           <p className="text-xs text-[var(--text-muted)]">Periode {periodLabel}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <ShadcnSelect
-            value={String(month)}
-            onValueChange={(v) => handlePeriodChange(year, Number(v))}
-          >
-            <SelectTrigger aria-label="Pilih bulan" className="w-[152px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="0">Setahun Penuh</SelectItem>
-              {MONTHS_ID.map((mName, idx) => (
-                <SelectItem key={mName} value={String(idx + 1)}>
-                  {mName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </ShadcnSelect>
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
+          <div className="flex items-center gap-2">
+            <ShadcnSelect
+              value={String(month)}
+              onValueChange={(v) => handlePeriodChange(year, Number(v))}
+            >
+              <SelectTrigger aria-label="Pilih bulan" className="flex-1 sm:flex-none sm:w-[152px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="0">Setahun Penuh</SelectItem>
+                {MONTHS_ID.map((mName, idx) => (
+                  <SelectItem key={mName} value={String(idx + 1)}>
+                    {mName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </ShadcnSelect>
 
-          <ShadcnSelect
-            value={String(year)}
-            onValueChange={(v) => handlePeriodChange(Number(v), month)}
-          >
-            <SelectTrigger aria-label="Pilih tahun" className="w-[94px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[2024, 2025, 2026, 2027].map((y) => (
-                <SelectItem key={y} value={String(y)}>
-                  {y}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </ShadcnSelect>
+            <ShadcnSelect
+              value={String(year)}
+              onValueChange={(v) => handlePeriodChange(Number(v), month)}
+            >
+              <SelectTrigger aria-label="Pilih tahun" className="w-[88px] sm:w-[94px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[2024, 2025, 2026, 2027].map((y) => (
+                  <SelectItem key={y} value={String(y)}>
+                    {y}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </ShadcnSelect>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => fetchSummary(year, month, rangeMonths)}
-            aria-label="Muat ulang data"
-            title="Muat ulang"
-          >
-            <RefreshCw
-              className={cn("h-4 w-4", loading && "animate-spin")}
-              aria-hidden="true"
-            />
-          </Button>
-
-          <Link href="/wadah">
-            <Button type="button" variant="outline">
-              <Scale className="h-4 w-4" aria-hidden="true" />
-              Cek Balance
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => fetchSummary(year, month, rangeMonths)}
+              aria-label="Muat ulang data"
+              title="Muat ulang"
+              className="shrink-0"
+            >
+              <RefreshCw
+                className={cn("h-4 w-4", loading && "animate-spin")}
+                aria-hidden="true"
+              />
             </Button>
-          </Link>
+          </div>
 
-          <Button type="button" onClick={() => openQuickAdd("expense")}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Catat Transaksi
-          </Button>
+          <div className="grid grid-cols-2 sm:flex items-center gap-2">
+            <Link href="/wadah" className="w-full sm:w-auto">
+              <Button type="button" variant="outline" className="w-full sm:w-auto">
+                <Scale className="h-4 w-4" aria-hidden="true" />
+                Cek Balance
+              </Button>
+            </Link>
+
+            <Button
+              type="button"
+              onClick={() => openQuickAdd("expense")}
+              className="w-full sm:w-auto"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Catat Transaksi
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -387,10 +396,10 @@ export function DashboardClient({
         </div>
       ) : summary ? (
         <>
-          {/* ROW 1: 5 Solid-Tinted KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
-            {/* 1. Freespace (Leaf Green) */}
-            <Card className="min-w-0 bg-[#CFE8AE] dark:bg-[#1E3814] border-[#8CC34B] dark:border-[#4D7C0F]">
+          {/* ROW 1: 5 Solid-Tinted KPI Cards (Mobile Hero Wallet + 2x2 Grid | Desktop 5-Column) */}
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3.5">
+            {/* 1. Freespace (Leaf Green — Hero full-width on Mobile) */}
+            <Card className="col-span-2 md:col-span-1 min-w-0 bg-[#CFE8AE] dark:bg-[#1E3814] border-[#8CC34B] dark:border-[#4D7C0F]">
               <CardContent className="p-4 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#365314] dark:text-[#BEF264] truncate">
@@ -398,7 +407,7 @@ export function DashboardClient({
                   </span>
                   <Wallet className="h-4 w-4 text-[#365314] dark:text-[#BEF264] shrink-0" aria-hidden="true" />
                 </div>
-                <p className="font-display text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
+                <p className="font-display text-2xl sm:text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
                   {formatIDR(summary.total_freespace)}
                 </p>
                 <p className="text-[11px] text-[#3F5328] dark:text-[#C5D8B8] truncate">
@@ -409,35 +418,35 @@ export function DashboardClient({
 
             {/* 2. Total Tabungan (Warm Amber) */}
             <Card className="min-w-0 bg-[#FDE08D] dark:bg-[#3D2E0D] border-[#EAB308] dark:border-[#8A6414]">
-              <CardContent className="p-4 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#713F12] dark:text-[#FDE047] truncate">
+              <CardContent className="p-3.5 sm:p-4 space-y-1 sm:space-y-1.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] sm:text-xs font-semibold text-[#713F12] dark:text-[#FDE047] truncate">
                     Total Tabungan
                   </span>
-                  <PiggyBank className="h-4 w-4 text-[#713F12] dark:text-[#FDE047] shrink-0" aria-hidden="true" />
+                  <PiggyBank className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#713F12] dark:text-[#FDE047] shrink-0" aria-hidden="true" />
                 </div>
-                <p className="font-display text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
+                <p className="font-display text-base sm:text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
                   {formatIDR(summary.total_saving)}
                 </p>
-                <p className="text-[11px] text-[#6B4E16] dark:text-[#E5D4A1] truncate">
-                  Akumulasi seluruh tabungan
+                <p className="text-[10px] sm:text-[11px] text-[#6B4E16] dark:text-[#E5D4A1] truncate">
+                  Akumulasi tabungan
                 </p>
               </CardContent>
             </Card>
 
             {/* 3. Pendapatan (Emerald) */}
             <Card className="min-w-0 bg-[#A7F3D0] dark:bg-[#0F3D2B] border-[#34D399] dark:border-[#1E825A]">
-              <CardContent className="p-4 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#065F46] dark:text-[#6EE7B7] truncate">
+              <CardContent className="p-3.5 sm:p-4 space-y-1 sm:space-y-1.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] sm:text-xs font-semibold text-[#065F46] dark:text-[#6EE7B7] truncate">
                     Pendapatan
                   </span>
-                  <ArrowDownLeft className="h-4 w-4 text-[#065F46] dark:text-[#6EE7B7] shrink-0" aria-hidden="true" />
+                  <ArrowDownLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#065F46] dark:text-[#6EE7B7] shrink-0" aria-hidden="true" />
                 </div>
-                <p className="font-display text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
+                <p className="font-display text-base sm:text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
                   {formatIDR(summary.month_income)}
                 </p>
-                <p className="text-[11px] text-[#065F46] dark:text-[#A7F3D0] truncate">
+                <p className="text-[10px] sm:text-[11px] text-[#065F46] dark:text-[#A7F3D0] truncate">
                   {incomeDelta !== null
                     ? `${incomeDelta >= 0 ? "+" : ""}${incomeDelta}% vs bln lalu`
                     : periodLabel}
@@ -447,17 +456,17 @@ export function DashboardClient({
 
             {/* 4. Pengeluaran (Terracotta) */}
             <Card className="min-w-0 bg-[#FDBA9E] dark:bg-[#472213] border-[#F08A55] dark:border-[#9E4520]">
-              <CardContent className="p-4 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#9A3412] dark:text-[#FDBA74] truncate">
+              <CardContent className="p-3.5 sm:p-4 space-y-1 sm:space-y-1.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] sm:text-xs font-semibold text-[#9A3412] dark:text-[#FDBA74] truncate">
                     Pengeluaran
                   </span>
-                  <ArrowUpRight className="h-4 w-4 text-[#9A3412] dark:text-[#FDBA74] shrink-0" aria-hidden="true" />
+                  <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#9A3412] dark:text-[#FDBA74] shrink-0" aria-hidden="true" />
                 </div>
-                <p className="font-display text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
+                <p className="font-display text-base sm:text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
                   {formatIDR(summary.month_expense)}
                 </p>
-                <p className="text-[11px] text-[#9A3412] dark:text-[#FED7AA] truncate">
+                <p className="text-[10px] sm:text-[11px] text-[#9A3412] dark:text-[#FED7AA] truncate">
                   {summary.month_expense_saving > 0
                     ? `Termasuk ${formatIDR(summary.month_expense_saving, true)} dr Tabungan`
                     : expenseDelta !== null
@@ -468,18 +477,18 @@ export function DashboardClient({
             </Card>
 
             {/* 5. Nabung Periode Ini (Sky Blue) */}
-            <Card className="min-w-0 sm:col-span-2 md:col-span-2 xl:col-span-1 bg-[#BFDBFE] dark:bg-[#152E52] border-[#60A5FA] dark:border-[#2E5FA3]">
-              <CardContent className="p-4 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD] truncate">
+            <Card className="min-w-0 md:col-span-2 xl:col-span-1 bg-[#BFDBFE] dark:bg-[#152E52] border-[#60A5FA] dark:border-[#2E5FA3]">
+              <CardContent className="p-3.5 sm:p-4 space-y-1 sm:space-y-1.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] sm:text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD] truncate">
                     {isFullYear ? `Nabung ${year}` : "Nabung Bulan Ini"}
                   </span>
-                  <Scale className="h-4 w-4 text-[#1E40AF] dark:text-[#93C5FD] shrink-0" aria-hidden="true" />
+                  <Scale className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#1E40AF] dark:text-[#93C5FD] shrink-0" aria-hidden="true" />
                 </div>
-                <p className="font-display text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
+                <p className="font-display text-base sm:text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
                   {formatIDR(summary.month_saving)}
                 </p>
-                <p className="text-[11px] text-[#1E40AF] dark:text-[#BFDBFE] truncate">
+                <p className="text-[10px] sm:text-[11px] text-[#1E40AF] dark:text-[#BFDBFE] truncate">
                   {savingDelta !== null
                     ? `${savingDelta >= 0 ? "+" : ""}${savingDelta}% vs bln lalu`
                     : periodLabel}

@@ -121,11 +121,16 @@ function AppShellInner({
 
   React.useEffect(() => {
     if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMobileMenuOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [mobileMenuOpen]);
 
   const totalFreespace = React.useMemo(
@@ -358,9 +363,10 @@ function AppShellInner({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col pb-20 lg:pb-0">
-        <header className="sticky top-0 z-30 h-14 lg:h-16 border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95 backdrop-blur-xs px-4 lg:px-6 flex items-center justify-between gap-3">
-          {/* Left: Mobile = Burger + NERUTA | Desktop = Collapse Sidebar Icon + Nama Ruta > Breadcrumb */}
+      <div className="flex-1 min-w-0 flex flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-0">
+        <header className="sticky top-0 z-30 border-b border-[var(--border-default)]/80 bg-[var(--bg-surface)]/88 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+          <div className="h-14 lg:h-16 px-3.5 sm:px-4 lg:px-6 flex items-center justify-between gap-2.5">
+          {/* Left: Mobile = Burger + NERUTA / Page Title | Desktop = Collapse Sidebar Icon + Nama Ruta > Breadcrumb */}
           <div className="flex items-center gap-2 min-w-0">
             <Button
               type="button"
@@ -369,7 +375,7 @@ function AppShellInner({
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Buka menu navigasi"
               title="Menu"
-              className="lg:hidden relative h-9 w-9 shrink-0"
+              className="lg:hidden relative h-9 w-9 shrink-0 rounded-xl active:scale-95 transition-transform"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
               {pendingAccessCount > 0 || dueCount > 0 ? (
@@ -406,14 +412,20 @@ function AppShellInner({
                 href="/"
                 className="flex items-center gap-2 min-w-0 hover:opacity-85 transition-opacity"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/logo-aplikasi-sidebar.webp"
-                  alt="NERUTA"
-                  width={105}
-                  height={38}
-                  className="h-7 w-auto object-contain lg:hidden shrink-0"
-                />
+                {pathname === "/" ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src="/logo-aplikasi-sidebar.webp"
+                    alt="NERUTA"
+                    width={105}
+                    height={38}
+                    className="h-7 w-auto object-contain lg:hidden shrink-0"
+                  />
+                ) : (
+                  <span className="lg:hidden font-display text-sm font-bold tracking-tight text-[var(--text-primary)] truncate">
+                    {currentPageLabel}
+                  </span>
+                )}
                 <span className="hidden lg:inline font-display text-sm font-bold tracking-tight text-[var(--text-primary)] truncate">
                   {household.name}
                 </span>
@@ -532,11 +544,12 @@ function AppShellInner({
               </Button>
             </div>
           </div>
+          </div>
         </header>
 
         <main
           className={cn(
-            "flex-1 p-4 lg:p-6 w-full mx-auto transition-[max-width] duration-200",
+            "flex-1 px-3.5 py-4 sm:p-4 lg:p-6 w-full mx-auto transition-[max-width] duration-200",
             collapsed ? "max-w-full" : "max-w-[1400px]"
           )}
         >
@@ -549,10 +562,10 @@ function AppShellInner({
         </footer>
       </div>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Native-Style Mobile Bottom Navigation with Elevated FAB & Safe-Area Inset */}
       <nav
         aria-label="Navigasi mobile"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1.5 grid grid-cols-5 items-center"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border-default)]/80 bg-[var(--bg-surface)]/92 backdrop-blur-lg shadow-[0_-4px_20px_rgba(0,0,0,0.05)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-5 items-end"
       >
         {NAV_ITEMS.slice(0, 2).map((item) => {
           const Icon = item.icon;
@@ -563,23 +576,45 @@ function AppShellInner({
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-xl text-[11px] font-medium",
+                "flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-semibold transition-all active:scale-95",
                 active ? "text-[var(--accent-text)]" : "text-[var(--text-muted)]"
               )}
             >
-              <Icon className="h-5 w-5" aria-hidden="true" />
-              <span>{item.label}</span>
+              <span
+                className={cn(
+                  "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
+                  active && "bg-[var(--accent-tint)]"
+                )}
+              >
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
+              <span className="truncate">{item.label}</span>
             </Link>
           );
         })}
 
-        <Link
-          href="/transaksi?catat=1"
-          aria-label="Catat transaksi baru"
-          className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-solid)] text-white shadow-sm"
-        >
-          <Plus className="h-6 w-6" aria-hidden="true" />
-        </Link>
+        <div className="flex flex-col items-center justify-end">
+          <Link
+            href="/cepat"
+            aria-label="Catat transaksi cepat"
+            className={cn(
+              "-mt-5 flex h-13 w-13 items-center justify-center rounded-2xl bg-[var(--accent-solid)] text-white shadow-lg shadow-[var(--accent-solid)]/30 ring-4 ring-[var(--bg-surface)] transition-transform active:scale-95",
+              pathname.startsWith("/cepat") && "ring-[var(--accent-tint)]"
+            )}
+          >
+            <Plus className="h-6 w-6 stroke-[2.5]" aria-hidden="true" />
+          </Link>
+          <span
+            className={cn(
+              "mt-1 text-[10px] font-semibold",
+              pathname.startsWith("/cepat")
+                ? "text-[var(--accent-text)]"
+                : "text-[var(--text-muted)]"
+            )}
+          >
+            Catat
+          </span>
+        </div>
 
         {NAV_ITEMS.slice(3, 5).map((item) => {
           const Icon = item.icon;
@@ -589,12 +624,19 @@ function AppShellInner({
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-xl text-[11px] font-medium",
+                "flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-semibold transition-all active:scale-95",
                 active ? "text-[var(--accent-text)]" : "text-[var(--text-muted)]"
               )}
             >
-              <Icon className="h-5 w-5" aria-hidden="true" />
-              <span>{item.label.split(" ")[0]}</span>
+              <span
+                className={cn(
+                  "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
+                  active && "bg-[var(--accent-tint)]"
+                )}
+              >
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
+              <span className="truncate">{item.label.split(" ")[0]}</span>
             </Link>
           );
         })}
@@ -609,10 +651,10 @@ function AppShellInner({
           aria-label="Menu navigasi lengkap"
         >
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px] animate-[fadeIn_180ms_ease-out]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 flex h-full w-[280px] max-w-[85vw] flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] shadow-xl">
+          <aside className="relative z-10 flex h-full w-[292px] max-w-[85vw] flex-col rounded-r-3xl border-r border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-[drawerIn_220ms_cubic-bezier(0.16,1,0.3,1)]">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border-default)] px-4 py-3.5">
               <div className="flex items-center gap-2.5 min-w-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

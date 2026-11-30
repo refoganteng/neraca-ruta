@@ -53,12 +53,22 @@ export function Modal({
     >
       <div
         className={cn(
-          "w-full sm:max-w-lg max-h-[90vh] overflow-y-auto border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xl",
-          centered ? "rounded-2xl max-w-md" : "rounded-t-2xl sm:rounded-2xl",
+          "w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xl",
+          centered
+            ? "rounded-2xl max-w-md animate-[fadeIn_160ms_ease-out]"
+            : "rounded-t-3xl sm:rounded-2xl animate-[sheetUp_220ms_cubic-bezier(0.16,1,0.3,1)] sm:animate-none",
           className
         )}
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-6 py-4">
+        {!centered ? (
+          <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 bg-[var(--bg-surface)]">
+            <span
+              aria-hidden="true"
+              className="h-1 w-10 rounded-full bg-[var(--border-default)]"
+            />
+          </div>
+        ) : null}
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-5 sm:px-6 py-3.5 sm:py-4">
           <div>
             <h2
               id="modal-title"
@@ -75,13 +85,20 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="Tutup dialog"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] active:scale-95 transition-transform"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : null}
         </div>
-        <div className="p-6">{children}</div>
+        <div
+          className={cn(
+            "p-5 sm:p-6",
+            !centered && "pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-6"
+          )}
+        >
+          {children}
+        </div>
       </div>
     </div>,
     document.body

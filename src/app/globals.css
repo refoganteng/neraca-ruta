@@ -26,6 +26,7 @@
   --expense-tint: #FCECE4;
 
   --danger-fill: #DC2626;
+  --danger-solid: #DC2626;
   --danger-text: #B91C1C;
   --danger-tint: #FDECEC;
   --danger-border: #FECACA;
@@ -55,6 +56,7 @@
   --expense-tint: #2D1D14;
 
   --danger-fill: #EF4444;
+  --danger-solid: #EF4444;
   --danger-text: #FCA5A5;
   --danger-tint: #2F1515;
   --danger-border: #7F1D1D;
@@ -71,11 +73,20 @@
     color: var(--text-primary);
     font-family: var(--font-dm-sans), system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
     color-scheme: light;
   }
 
   html.dark {
     color-scheme: dark;
+  }
+
+  a,
+  button,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
   }
 
   input[type="date"] {
@@ -148,6 +159,35 @@ html.privacy-hidden canvas {
 html:not(.privacy-hidden) .tabular-nums:not(.privacy-keep):not(input):not(textarea),
 html:not(.privacy-hidden) canvas {
   transition: filter 150ms ease;
+}
+
+@keyframes drawerIn {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes sheetUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
