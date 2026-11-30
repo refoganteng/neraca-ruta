@@ -87,7 +87,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Data Keuangan yang Anda Input:</strong> nama rumah
                 tangga, wadah/rekening, alokasi tabungan, kategori, catatan
                 transaksi, pengingat (reminder), dan jadwal transaksi yang Anda
-                masukkan untuk pencatatan neraca keluarga.
+                masukkan untuk pencatatan neraca rumah tangga.
               </li>
               <li>
                 <strong>Preferensi Perangkat:</strong> pilihan tema
@@ -124,11 +124,11 @@ export default function PrivacyPolicyPage() {
             </p>
             <p>
               Selain isolasi RLS, NERUTA menyediakan fitur{" "}
-              <strong>Kunci Privasi Keluarga (Enkripsi AES-256-GCM)</strong> di
+              <strong>Kunci Privasi Rumah Tangga (Enkripsi AES-256-GCM)</strong> di
               halaman Pengaturan. Ketika diaktifkan, deskripsi dan catatan
               transaksi dienkripsi langsung di browser perangkat Anda sebelum
               dikirim ke database. Kunci privasi tersebut hanya tersimpan di
-              perangkat anggota keluarga Anda dan tidak pernah dikirim ke server,
+              perangkat anggota rumah tangga Anda dan tidak pernah dikirim ke server,
               sehingga{" "}
               <strong>
                 developer maupun pengelola database tidak dapat melihat atau

@@ -9,9 +9,10 @@ import {
 import { AppShell } from "@/components/layout/app-shell";
 import { DinoLoader } from "@/components/ui/dino-loader";
 import { makeDefaultReminder } from "@/lib/reminders";
-import { getJakartaTodayISO } from "@/lib/utils";
+import { getJakartaDateParts, getJakartaTodayISO, MONTHS_ID } from "@/lib/utils";
 import type {
   AccountWithBalance,
+  CategoryItem,
   ExecutedScheduleNotice,
   ReminderItem,
   ScheduledTransactionItem,
@@ -51,32 +52,56 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   let isSuperAdmin = false;
   let e2eeExempt = false;
   let pendingAccessCount = 0;
+  let currentMonthExpense = 0;
+  let currentMonthlyBudget = 0;
+  const { year: curYear, month: curMonth } = getJakartaDateParts();
+  const currentMonthLabel = `${MONTHS_ID[curMonth - 1]} ${curYear}`;
 
   try {
     const supabase = await createClient();
     const todayISO = getJakartaTodayISO();
 
-    const [remRes, accRes, schedRes, superRes, superHhRes] = await Promise.all([
-      supabase
-        .from("reminders")
-        .select(
-          "id, household_id, title, description, days, action_path, action_label, is_enabled, is_default, created_at"
-        )
-        .eq("household_id", ctx.household.id)
-        .order("created_at", { ascending: true }),
-      supabase.rpc("get_account_balances", {
-        p_household_id: ctx.household.id,
-      }),
-      supabase
-        .from("scheduled_transactions")
-        .select("*")
-        .eq("household_id", ctx.household.id)
-        .order("next_run_date", { ascending: true }),
-      supabase.rpc("is_super_admin"),
-      supabase.rpc("is_super_admin_household", {
-        p_household_id: ctx.household.id,
-      }),
-    ]);
+    const [remRes, accRes, schedRes, superRes, superHhRes, budgetRes] =
+      await Promise.all([
+        supabase
+          .from("reminders")
+          .select(
+            "id, household_id, title, description, days, action_path, action_label, is_enabled, is_default, created_at"
+          )
+          .eq("household_id", ctx.household.id)
+          .order("created_at", { ascending: true }),
+        supabase.rpc("get_account_balances", {
+          p_household_id: ctx.household.id,
+        }),
+        supabase
+          .from("scheduled_transactions")
+          .select("*")
+          .eq("household_id", ctx.household.id)
+          .order("next_run_date", { ascending: true }),
+        supabase.rpc("is_super_admin"),
+        supabase.rpc("is_super_admin_household", {
+          p_household_id: ctx.household.id,
+        }),
+        supabase.rpc("get_category_budget_summary", {
+          p_household_id: ctx.household.id,
+          p_year: curYear,
+          p_month: curMonth,
+        }),
+      ]);
+
+    if (!budgetRes.error && Array.isArray(budgetRes.data)) {
+      const expCats = (budgetRes.data as CategoryItem[]).filter(
+        (c) => c.type === "expense"
+      );
+      currentMonthlyBudget = expCats.reduce(
+        (sum, c) => sum + Number(c.monthly_budget || 0),
+        0
+      );
+      currentMonthExpense = expCats.reduce(
+        (sum, c) => sum + Number(c.spent || 0),
+        0
+      );
+    }
 
     if (!superRes.error && superRes.data === true) {
       isSuperAdmin = true;
@@ -187,6 +212,9 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
       isSuperAdmin={isSuperAdmin}
       e2eeExempt={e2eeExempt}
       pendingAccessCount={pendingAccessCount}
+      monthExpense={currentMonthExpense}
+      monthlyBudget={currentMonthlyBudget}
+      monthLabel={currentMonthLabel}
     >
       {children}
     </AppShell>

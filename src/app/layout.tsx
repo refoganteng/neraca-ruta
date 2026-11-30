@@ -20,7 +20,7 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   title: "NERUTA | Neraca Rumah Tangga",
   description:
-    "NERUTA (Neraca Rumah Tangga): pencatatan keuangan keluarga berbasis zero-freespace accounting dengan multi anggota.",
+    "NERUTA (Neraca Rumah Tangga): pencatatan keuangan rumah tangga berbasis zero-freespace accounting dengan multi anggota.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,

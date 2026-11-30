@@ -38,7 +38,7 @@ export function FamilyKeyPromptModal({
     e.preventDefault();
     const trimmed = input.trim();
     if (trimmed.length < 4) {
-      setError("Sandi Keluarga minimal 4 karakter.");
+      setError("Sandi Rumah Tangga minimal 4 karakter.");
       return;
     }
     setPassphrase(trimmed);
@@ -63,7 +63,7 @@ export function FamilyKeyPromptModal({
       open={open}
       onClose={() => {}}
       dismissible={false}
-      title="Masukkan Sandi Keluarga"
+      title="Masukkan Sandi Rumah Tangga"
       description={`Wajib diisi sekali di browser ini untuk membuka data ${householdName}`}
       centered
     >
@@ -78,7 +78,7 @@ export function FamilyKeyPromptModal({
               Enkripsi End-to-End (Zero-Knowledge)
             </p>
             <p>
-              Sandi Keluarga dipakai untuk membaca dan mengenkripsi deskripsi
+              Sandi Rumah Tangga dipakai untuk membaca dan mengenkripsi deskripsi
               serta catatan transaksi rumah tangga Anda. Jika belum tahu,
               tanyakan kepada Admin Ruta (pembuat akun rumah tangga). Cukup
               dimasukkan sekali di browser ini.
@@ -87,7 +87,7 @@ export function FamilyKeyPromptModal({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="family-key-first-login">Sandi Keluarga</Label>
+          <Label htmlFor="family-key-first-login">Sandi Rumah Tangga</Label>
           <div className="relative">
             <Input
               id="family-key-first-login"
@@ -97,7 +97,7 @@ export function FamilyKeyPromptModal({
                 setInput(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Masukkan Sandi Keluarga..."
+              placeholder="Masukkan Sandi Rumah Tangga..."
               autoComplete="off"
               autoFocus
               required

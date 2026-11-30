@@ -44,19 +44,19 @@ export default function TentangPage() {
                 NERUTA (Neraca Rumah Tangga)
               </h2>
               <p className="text-xs font-medium text-[var(--accent-text)] mt-0.5">
-                Aplikasi Pencatatan Keuangan Keluarga Open-Source
+                Aplikasi Pencatatan Keuangan Rumah Tangga Open-Source
               </p>
             </div>
 
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              NERUTA membantu keluarga mencatat arus kas dengan prinsip{" "}
+              NERUTA membantu rumah tangga mencatat arus kas dengan prinsip{" "}
               <strong className="text-[var(--text-primary)]">
                 Zero-Freespace Accounting
               </strong>
               : memisahkan dana siap belanja (Freespace) dari dana tabungan
               berjangka, memantau saldo nyata tiap wadah rekening maupun emas,
               mengatur budget kategori, pengingat rutin, transaksi terjadwal,
-              enkripsi privasi keluarga (E2EE), hingga ekspor laporan PDF &amp;
+              enkripsi privasi rumah tangga (E2EE), hingga ekspor laporan PDF &amp;
               Excel secara lokal.
             </p>
 
@@ -97,7 +97,7 @@ export default function TentangPage() {
                 Panduan Pengguna Lengkap (PDF)
               </h3>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Pelajari seluruh fitur NERUTA: onboarding, Sandi Keluarga E2EE,
+                Pelajari seluruh fitur NERUTA: onboarding, Sandi Rumah Tangga E2EE,
                 transaksi 3 mode pindah, jadwal otomatis, balancing, tabungan,
                 reminder, hingga laporan PDF/Excel.
               </p>
@@ -123,7 +123,7 @@ export default function TentangPage() {
                 </h3>
                 <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                   Penjelasan mengenai penggunaan akun Google OAuth, isolasi data
-                  RLS, dan enkripsi End-to-End (E2EE) privasi keluarga.
+                  RLS, dan enkripsi End-to-End (E2EE) privasi rumah tangga.
                 </p>
               </div>
               <ArrowUpRight

@@ -38,6 +38,7 @@ import {
 } from "@/components/reminders/reminder-provider";
 import { ScheduledTopbarMenu } from "@/components/scheduled/scheduled-topbar-menu";
 import { PrivacyToggleButton } from "@/components/layout/privacy-toggle-button";
+import { BudgetBatteryIndicator } from "@/components/layout/budget-battery-indicator";
 import { CryptoProvider } from "@/components/crypto/crypto-provider";
 import { FamilyKeyPromptModal } from "@/components/crypto/family-key-prompt-modal";
 import type {
@@ -62,6 +63,9 @@ interface AppShellProps {
   isSuperAdmin?: boolean;
   e2eeExempt?: boolean;
   pendingAccessCount?: number;
+  monthExpense?: number;
+  monthlyBudget?: number;
+  monthLabel?: string;
   children: React.ReactNode;
 }
 
@@ -102,6 +106,9 @@ function AppShellInner({
   initialSchedules,
   justExecutedSchedules,
   pendingAccessCount = 0,
+  monthExpense = 0,
+  monthlyBudget = 0,
+  monthLabel = "",
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -421,8 +428,13 @@ function AppShellInner({
             </nav>
           </div>
 
-          {/* Right: Mobile = Mata + Theme + Logo Akun | Desktop = Privacy + Scheduled + Install + Theme + Profile */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
+          {/* Right: Mobile = Baterai + Mata + Theme + Logo Akun | Desktop = Baterai + Mata + Scheduled + Install + Theme + Profile */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <BudgetBatteryIndicator
+              monthExpense={monthExpense}
+              monthlyBudget={monthlyBudget}
+              monthLabel={monthLabel}
+            />
             <PrivacyToggleButton />
 
             <div className="hidden lg:flex items-center gap-2">

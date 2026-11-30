@@ -279,7 +279,7 @@ export function SettingsClient({
           Pengaturan Rumah Tangga
         </h1>
         <p className="text-xs text-[var(--text-muted)]">
-          Kelola profil rumah tangga dan daftarkan akun Google anggota keluarga agar bisa ikut mencatat.
+          Kelola profil rumah tangga dan daftarkan akun Google anggota rumah tangga agar bisa ikut mencatat.
         </p>
       </div>
 
@@ -416,7 +416,7 @@ export function SettingsClient({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>Peran Keluarga</Label>
+                  <Label>Peran di Rumah Tangga</Label>
                   <ShadcnSelect
                     value={inviteFamilyRole}
                     onValueChange={(v) => setInviteFamilyRole(v as FamilyRole)}
@@ -474,14 +474,14 @@ export function SettingsClient({
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2">
                 <KeyRound className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-                Kunci Privasi Keluarga (Enkripsi E2EE)
+                Kunci Privasi Rumah Tangga (Enkripsi E2EE)
               </CardTitle>
               <Badge variant={hasKey ? "income" : "neutral"}>
                 {hasKey ? "Aktif di Perangkat Ini" : "Belum Diatur"}
               </Badge>
             </div>
             <CardDescription>
-              Jika diaktifkan, deskripsi dan catatan transaksi baru dienkripsi AES-256-GCM langsung di browser Anda sebelum dikirim ke database. Kunci hanya disimpan di perangkat keluarga dan tidak pernah dikirim ke server.
+              Jika diaktifkan, deskripsi dan catatan transaksi baru dienkripsi AES-256-GCM langsung di browser Anda sebelum dikirim ke database. Kunci hanya disimpan di perangkat anggota rumah tangga dan tidak pernah dikirim ke server.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -492,7 +492,7 @@ export function SettingsClient({
                 setPassphrase(e2eeInput.trim());
                 setE2eeInput("");
                 setMessage(
-                  "Kunci Privasi Keluarga aktif di perangkat ini. Gunakan kunci yang sama di perangkat anggota keluarga lain agar teks terdekripsi."
+                  "Kunci Privasi Rumah Tangga aktif di perangkat ini. Gunakan kunci yang sama di perangkat anggota rumah tangga lain agar teks terdekripsi."
                 );
               }}
               className="flex flex-col sm:flex-row gap-2.5"
@@ -500,11 +500,11 @@ export function SettingsClient({
               <div className="relative flex-1">
                 <Input
                   type={showE2eeInput ? "text" : "password"}
-                  aria-label="Kunci Privasi Keluarga"
+                  aria-label="Kunci Privasi Rumah Tangga"
                   placeholder={
                     hasKey
-                      ? "Ganti kunci privasi keluarga..."
-                      : "Masukkan PIN / frasa sandi keluarga (min. 4 karakter)"
+                      ? "Ganti kunci privasi rumah tangga..."
+                      : "Masukkan PIN / frasa sandi rumah tangga (min. 4 karakter)"
                   }
                   minLength={4}
                   value={e2eeInput}
@@ -544,7 +544,7 @@ export function SettingsClient({
               ) : null}
             </form>
             <p className="text-[11px] text-[var(--text-muted)]">
-              Catatan penting: simpan kunci ini bersama pasangan/anggota keluarga Anda. Karena bersifat zero-knowledge, admin server tidak dapat melihat maupun mereset kunci Anda.
+              Catatan penting: simpan kunci ini bersama pasangan/anggota rumah tangga Anda. Karena bersifat zero-knowledge, admin server tidak dapat melihat maupun mereset kunci Anda.
             </p>
           </CardContent>
         </Card>

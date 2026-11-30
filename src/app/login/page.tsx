@@ -147,7 +147,7 @@ export default function LoginPage() {
                 Masuk dengan Akun Google
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Buka neraca rumah tangga Anda atau terima undangan keluarga.
+                Buka neraca rumah tangga Anda atau terima undangan rumah tangga.
               </p>
             </div>
 

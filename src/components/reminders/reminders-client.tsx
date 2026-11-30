@@ -390,7 +390,7 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
               Belum ada reminder tersimpan
             </p>
             <p className="text-xs text-[var(--text-muted)]">
-              Tambahkan reminder bulanan agar seluruh anggota keluarga tidak lupa cek balancing atau bayar tagihan rutin.
+              Tambahkan reminder bulanan agar seluruh anggota rumah tangga tidak lupa cek balancing atau bayar tagihan rutin.
             </p>
             <Button
               type="button"

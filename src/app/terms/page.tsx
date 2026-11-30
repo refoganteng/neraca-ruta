@@ -6,7 +6,7 @@ import { CreatorFooter } from "@/components/layout/creator-footer";
 export const metadata: Metadata = {
   title: "Ketentuan Layanan | NERUTA",
   description:
-    "Ketentuan Layanan penggunaan aplikasi pencatatan keuangan keluarga NERUTA (Neraca Rumah Tangga).",
+    "Ketentuan Layanan penggunaan aplikasi pencatatan keuangan rumah tangga NERUTA (Neraca Rumah Tangga).",
 };
 
 export default function TermsOfServicePage() {
@@ -74,7 +74,7 @@ export default function TermsOfServicePage() {
             </h2>
             <p>
               NERUTA (Neraca Rumah Tangga) adalah aplikasi web pencatatan arus
-              kas dan neraca keuangan keluarga. NERUTA berfungsi sebagai alat
+              kas dan neraca keuangan rumah tangga. NERUTA berfungsi sebagai alat
               bantu pencatatan pribadi dan bukan merupakan lembaga keuangan,
               bank, dompet digital, maupun penasihat investasi.
             </p>

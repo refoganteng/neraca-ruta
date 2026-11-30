@@ -143,7 +143,7 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
   doc.setFontSize(10.5);
   doc.setTextColor(236, 245, 224);
   doc.text(
-    "Neraca Rumah Tangga: Pencatatan Arus Kas & Tabungan Keluarga Berbasis Neraca Seimbang",
+    "Neraca Rumah Tangga: Pencatatan Arus Kas & Tabungan Rumah Tangga Berbasis Neraca Seimbang",
     marginX + 7,
     y + 20
   );
@@ -166,7 +166,7 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
     body: [
       ["01", "Prinsip Zero-Freespace Accounting", "Konsep Dasar"],
       ["02", "Pendaftaran, Persetujuan Akses & Onboarding 4 Langkah", "/login, /onboarding"],
-      ["03", "Privasi, Keamanan & Sandi Keluarga (Enkripsi E2EE)", "/pengaturan, Topbar"],
+      ["03", "Privasi, Keamanan & Sandi Rumah Tangga (Enkripsi E2EE)", "/pengaturan, Topbar"],
       ["04", "Dashboard, Navigasi Topbar & Burger Menu Mobile", "/ (Dashboard)"],
       ["05", "Mencatat Transaksi (Keluar, Masuk, Nabung, Pindah 3 Mode)", "/transaksi, /cepat"],
       ["06", "Transaksi Terjadwal Otomatis & Antrean Topbar", "/terjadwal"],
@@ -192,7 +192,7 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
   // =========================================================================
   addSectionTitle("01", "Pengenalan & Prinsip Zero-Freespace Accounting");
   addParagraph(
-    "NERUTA (Neraca Rumah Tangga) dirancang agar keluarga selalu tahu dua hal penting secara real-time: berapa uang yang benar-benar siap dibelanjakan hari ini, dan berapa dana yang aman tersimpan di pos tabungan."
+    "NERUTA (Neraca Rumah Tangga) dirancang agar rumah tangga selalu tahu dua hal penting secara real-time: berapa uang yang benar-benar siap dibelanjakan hari ini, dan berapa dana yang aman tersimpan di pos tabungan."
   );
   addBullet(
     "Freespace (Dana Siap Belanja)",
@@ -217,11 +217,11 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
   );
   addBullet(
     "Persetujuan Akses Admin",
-    "Untuk pendaftaran rumah tangga baru, akun Google Anda akan masuk ke halaman Menunggu Persetujuan. Klik tombol hijau 'Minta Izin Admin via WhatsApp' untuk mengirim pesan konfirmasi otomatis beserta alamat email Anda ke Admin, lalu klik 'Cek Status Persetujuan' setelah disetujui. (Jika email Anda sudah didaftarkan sebagai anggota oleh keluarga yang sudah aktif, Anda langsung masuk ke rumah tangga tersebut tanpa menunggu.)"
+    "Untuk pendaftaran rumah tangga baru, akun Google Anda akan masuk ke halaman Menunggu Persetujuan. Klik tombol hijau 'Minta Izin Admin via WhatsApp' untuk mengirim pesan konfirmasi otomatis beserta alamat email Anda ke Admin, lalu klik 'Cek Status Persetujuan' setelah disetujui. (Jika email Anda sudah didaftarkan sebagai anggota oleh rumah tangga yang sudah aktif, Anda langsung masuk ke rumah tangga tersebut tanpa menunggu.)"
   );
   addBullet(
     "Siapa Pun Bisa Jadi Admin Ruta",
-    "Baik Kepala Ruta, Suami, Istri, maupun anggota lain yang pertama kali membuat rumah tangga otomatis menjadi Admin Ruta dan berhak mengundang seluruh anggota keluarga lainnya di Pengaturan."
+    "Baik Kepala Ruta, Suami, Istri, maupun anggota lain yang pertama kali membuat rumah tangga otomatis menjadi Admin Ruta dan berhak mengundang seluruh anggota rumah tangga lainnya di Pengaturan."
   );
   addParagraph("Setelah disetujui, lengkapi Onboarding 4 Langkah berikut:");
   autoTable(doc, {
@@ -231,7 +231,7 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
     body: [
       [
         "1. Identitas",
-        "Nama Rumah Tangga, Nama Panggilan, Peran Keluarga",
+        "Nama Rumah Tangga, Nama Panggilan, Peran di Rumah Tangga",
         "Peran bisa Kepala Ruta, Suami, Istri, Anak, atau Lainnya.",
       ],
       [
@@ -245,8 +245,8 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
         "Bisa isi sendiri atau klik 'Isi Contoh Umum' untuk memulai cepat.",
       ],
       [
-        "4. Sandi Keluarga",
-        "PIN / Frasa Sandi Enkripsi Keluarga (min. 4 karakter)",
+        "4. Sandi Rumah Tangga",
+        "PIN / Frasa Sandi Enkripsi Rumah Tangga (min. 4 karakter)",
         "Digunakan untuk enkripsi End-to-End (E2EE) deskripsi & catatan.",
       ],
     ],
@@ -258,28 +258,28 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
   y = getLastTableY(y + 40) + 6;
 
   // =========================================================================
-  // BAB 3: PRIVASI, KEAMANAN & SANDI KELUARGA (E2EE)
+  // BAB 3: PRIVASI, KEAMANAN & SANDI RUMAH TANGGA (E2EE)
   // =========================================================================
-  addSectionTitle("03", "Privasi, Keamanan & Sandi Keluarga (Enkripsi E2EE)");
+  addSectionTitle("03", "Privasi, Keamanan & Sandi Rumah Tangga (Enkripsi E2EE)");
   addBullet(
     "Isolasi Data (Row Level Security)",
     "Setiap rumah tangga terisolasi penuh di level database. Anggota rumah tangga A secara teknis tidak bisa melihat data rumah tangga B."
   );
   addBullet(
     "Enkripsi End-to-End (AES-256-GCM Zero-Knowledge)",
-    "Deskripsi dan catatan transaksi dienkripsi langsung di browser perangkat Anda menggunakan Sandi Keluarga sebelum dikirim ke database. Sandi Keluarga tidak pernah dikirim atau disimpan di server, sehingga pengembang maupun pengelola database sekalipun tidak dapat membaca isi catatan transaksi Anda."
+    "Deskripsi dan catatan transaksi dienkripsi langsung di browser perangkat Anda menggunakan Sandi Rumah Tangga sebelum dikirim ke database. Sandi Rumah Tangga tidak pernah dikirim atau disimpan di server, sehingga pengembang maupun pengelola database sekalipun tidak dapat membaca isi catatan transaksi Anda."
   );
   addBullet(
     "Login Anggota di Perangkat / Browser Baru",
-    "Saat pasangan atau anak pertama kali membuka NERUTA di HP/browser baru, aplikasi akan menampilkan dialog wajib 'Masukkan Sandi Keluarga'. Tanyakan Sandi Keluarga kepada Admin Ruta, masukkan sekali saja (tersedia ikon mata untuk memastikan ketikan benar), dan seluruh catatan transaksi otomatis terbaca. Anda juga dapat mengganti Sandi Keluarga kapan saja melalui menu Pengaturan."
+    "Saat pasangan atau anak pertama kali membuka NERUTA di HP/browser baru, aplikasi akan menampilkan dialog wajib 'Masukkan Sandi Rumah Tangga'. Tanyakan Sandi Rumah Tangga kepada Admin Ruta, masukkan sekali saja (tersedia ikon mata untuk memastikan ketikan benar), dan seluruh catatan transaksi otomatis terbaca. Anda juga dapat mengganti Sandi Rumah Tangga kapan saja melalui menu Pengaturan."
   );
   addBullet(
     "Mode Privasi Layar (Ikon Mata di Topbar)",
     "Secara bawaan saat login, seluruh angka nominal dan grafik disamarkan (blur) agar aman saat membuka NERUTA di tempat umum. Klik ikon Mata di pojok kanan atas untuk menampilkan atau menyembunyikan nominal kapan saja."
   );
   addCallout(
-    "Penting: Simpan Sandi Keluarga Bersama Pasangan",
-    "Karena bersifat zero-knowledge, Admin server tidak dapat mereset atau memulihkan Sandi Keluarga yang terlupa. Pastikan suami/istri mencatat Sandi Keluarga di tempat yang aman."
+    "Penting: Simpan Sandi Rumah Tangga Bersama Pasangan",
+    "Karena bersifat zero-knowledge, Admin server tidak dapat mereset atau memulihkan Sandi Rumah Tangga yang terlupa. Pastikan anggota rumah tangga mencatat Sandi Rumah Tangga di tempat yang aman."
   );
 
   // =========================================================================
@@ -287,16 +287,16 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
   // =========================================================================
   addSectionTitle("04", "Dashboard, Topbar & Navigasi Mobile");
   addBullet(
-    "5 Kartu KPI Utama",
-    "Menampilkan Total Kekayaan Bersih, Total Freespace, Total Tabungan, Pendapatan Bulan Ini, dan Pengeluaran Bulan Ini lengkap dengan perbandingan terhadap bulan sebelumnya."
+    "5 Kartu KPI Utama & Aksi Header",
+    "Menampilkan Total Freespace, Total Tabungan, Pendapatan, Pengeluaran, dan Nabung Periode Ini lengkap dengan perbandingan terhadap bulan sebelumnya, serta tombol cepat 'Cek Balance' di sebelah 'Catat Transaksi'."
   );
   addBullet(
-    "Grafik Arus Kas & Wadah Freespace",
-    "Grafik batang/garis perbandingan Pendapatan, Pengeluaran, dan Tabungan bulanan, berdampingan dengan daftar saldo real-time seluruh wadah Freespace."
+    "Grafik Arus Kas & Transaksi Terakhir Ringkas",
+    "Grafik perbandingan Pendapatan, Pengeluaran, dan Tabungan bulanan berdampingan dengan daftar ringkas Transaksi Terakhir (Deskripsi, Jenis Transaksi, dan Nominal)."
   );
   addBullet(
-    "Indikator Budget Bulanan",
-    "Bar progres realisasi pengeluaran terhadap total budget bulanan dengan batas utama 100% dan zona toleransi hingga 125%."
+    "Indikator Baterai Batas Pengeluaran Bulanan (Topbar)",
+    "Ikon Baterai di Topbar memantau sisa budget bulanan secara real-time (Hijau = aman, Kuning = menipis, Merah = melebihi batas). Klik ikon baterai untuk melihat rincian terpakai, batas 100%, dan sisa budget."
   );
   addBullet(
     "Bagian Tabungan & Pengeluaran",
@@ -304,11 +304,11 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
   );
   addBullet(
     "Topbar Minimalis (Icon-Only)",
-    "Pojok kanan atas berisi tombol ikon ringkas: Mata (Mode Privasi), Kalender (klik untuk membuka modal antrean Transaksi Terjadwal), Download (Install App PWA), dan Matahari/Bulan (Tema Terang/Gelap)."
+    "Pojok kanan atas berisi tombol ikon ringkas: Baterai (Batas Pengeluaran Bulanan), Mata (Mode Privasi), Kalender (klik untuk membuka modal antrean Transaksi Terjadwal), Download (Install App PWA), dan Matahari/Bulan (Tema Terang/Gelap)."
   );
   addBullet(
     "Tampilan Mobile (HP)",
-    "Dilengkapi Topbar bersih (tombol Burger Menu, Logo NERUTA, Mata, Tema, Avatar Akun), Burger Drawer berisi seluruh menu lengkap beserta ringkasan Freespace, dan Bottom Navigation untuk akses cepat 1-tap ke Dashboard, Transaksi, Catat (+), Wadah, dan Tabungan."
+    "Dilengkapi Topbar bersih (tombol Burger Menu, Logo NERUTA, Baterai, Mata, Tema, Avatar Akun), Burger Drawer berisi seluruh menu lengkap beserta ringkasan Freespace, dan Bottom Navigation untuk akses cepat 1-tap ke Dashboard, Transaksi, Catat (+), Wadah, dan Tabungan."
   );
 
   // =========================================================================
@@ -433,7 +433,7 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
   addSectionTitle("11", "Laporan Keuangan PDF & Excel Raw Data (/laporan)");
   addBullet(
     "Pilihan Periode Fleksibel",
-    "Pilih periode Bulan Ini, 3 Bulan Terakhir, 1 Tahun Terakhir, atau Pilih Rentang Tanggal Manual sesuai kebutuhan evaluasi bulanan maupun tahunan keluarga."
+    "Pilih periode Bulan Ini, 3 Bulan Terakhir, 1 Tahun Terakhir, atau Pilih Rentang Tanggal Manual sesuai kebutuhan evaluasi bulanan maupun tahunan rumah tangga."
   );
   addBullet(
     "Ringkasan Laporan (PDF)",
@@ -449,8 +449,8 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
   // =========================================================================
   addSectionTitle("12", "Pengaturan Rumah Tangga, Anggota & Install PWA");
   addBullet(
-    "Undang Multi-Akun Google Keluarga",
-    "Di menu /pengaturan, Admin Ruta dapat menambahkan email Google anggota keluarga (Kepala Ruta, Suami, Istri, Anak, Lainnya) beserta hak aksesnya (Admin atau Anggota). Setiap transaksi otomatis mencatat siapa pelakunya."
+    "Undang Multi-Akun Google Anggota Rumah Tangga",
+    "Di menu /pengaturan, Admin Ruta dapat menambahkan email Google anggota rumah tangga (Kepala Ruta, Suami, Istri, Anak, Lainnya) beserta hak aksesnya (Admin atau Anggota). Setiap transaksi otomatis mencatat siapa pelakunya."
   );
   addBullet(
     "Install Aplikasi (PWA) di HP & Desktop",

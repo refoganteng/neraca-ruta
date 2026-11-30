@@ -170,11 +170,11 @@ export default function OnboardingPage() {
 
     const pass = familyPassphrase.trim();
     if (pass && pass.length < 4) {
-      setErrorMsg("Sandi Keluarga minimal 4 karakter (atau kosongkan jika ingin diatur nanti).");
+      setErrorMsg("Sandi Rumah Tangga minimal 4 karakter (atau kosongkan jika ingin diatur nanti).");
       return;
     }
     if (pass && pass !== confirmPassphrase.trim()) {
-      setErrorMsg("Konfirmasi Sandi Keluarga tidak cocok.");
+      setErrorMsg("Konfirmasi Sandi Rumah Tangga tidak cocok.");
       return;
     }
 
@@ -330,7 +330,7 @@ export default function OnboardingPage() {
     { id: 1 as const, label: "Identitas" },
     { id: 2 as const, label: "Wadah & Tabungan" },
     { id: 3 as const, label: "Kategori" },
-    { id: 4 as const, label: "Sandi Keluarga" },
+    { id: 4 as const, label: "Sandi Rumah Tangga" },
   ];
 
   if (!accessChecked) {
@@ -378,7 +378,7 @@ export default function OnboardingPage() {
                   Setup Awal
                 </span>
                 <p className="text-xs text-[var(--text-muted)] mt-1 truncate">
-                  Atur rumah tangga, wadah, kategori, dan sandi privasi keluarga Anda.
+                  Atur rumah tangga, wadah, kategori, dan sandi privasi rumah tangga Anda.
                 </p>
               </div>
             </div>
@@ -470,7 +470,7 @@ export default function OnboardingPage() {
                   Identitas Rumah Tangga
                 </h1>
                 <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                  Anda menjadi Admin pertama dan dapat mengundang akun Google anggota keluarga lain di menu Pengaturan.
+                  Anda menjadi Admin pertama dan dapat mengundang akun Google anggota rumah tangga lain di menu Pengaturan.
                 </p>
               </div>
 
@@ -482,7 +482,7 @@ export default function OnboardingPage() {
                     required
                     value={householdName}
                     onChange={(e) => setHouseholdName(e.target.value)}
-                    placeholder="Contoh: Keluarga Bahagia"
+                    placeholder="Contoh: Rumah Tangga Bahagia"
                     className="h-10"
                   />
                 </div>
@@ -549,7 +549,7 @@ export default function OnboardingPage() {
                       Alokasi Tabungan (Opsional)
                     </h2>
                     <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      Tentukan tujuan tabungan keluarga. Boleh dikosongkan dulu dan diatur nanti di menu Tabungan.
+                      Tentukan tujuan tabungan rumah tangga. Boleh dikosongkan dulu dan diatur nanti di menu Tabungan.
                     </p>
                   </div>
 
@@ -882,7 +882,7 @@ export default function OnboardingPage() {
                   Kembali
                 </Button>
                 <Button type="button" onClick={() => setStep(4)}>
-                  Lanjut ke Sandi Keluarga
+                  Lanjut ke Sandi Rumah Tangga
                 </Button>
               </div>
             </div>
@@ -894,7 +894,7 @@ export default function OnboardingPage() {
                 </div>
                 <div>
                   <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                    Sandi Privasi Keluarga (Opsional)
+                    Sandi Privasi Rumah Tangga (Opsional)
                   </h2>
                   <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
                     Mengenkripsi deskripsi dan catatan transaksi langsung di browser (AES-256-GCM) sehingga developer maupun pengelola database tidak dapat membacanya. Dapat diubah kapan saja di menu Pengaturan.
@@ -905,7 +905,7 @@ export default function OnboardingPage() {
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 p-4 space-y-3.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="space-y-1.5">
-                    <Label htmlFor="e2ee-pass">Sandi Keluarga</Label>
+                    <Label htmlFor="e2ee-pass">Sandi Rumah Tangga</Label>
                     <div className="relative">
                       <Input
                         id="e2ee-pass"
@@ -930,7 +930,7 @@ export default function OnboardingPage() {
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="e2ee-confirm">Ulangi Sandi Keluarga</Label>
+                    <Label htmlFor="e2ee-confirm">Ulangi Sandi Rumah Tangga</Label>
                     <div className="relative">
                       <Input
                         id="e2ee-confirm"
@@ -967,7 +967,7 @@ export default function OnboardingPage() {
                     Sandi ini hanya tersimpan di browser perangkat Anda dan tidak pernah dikirim ke server.
                   </li>
                   <li>
-                    Jika Anda mengundang pasangan/anggota keluarga, mereka cukup memasukkan sandi yang sama <strong>1 kali</strong> di menu Pengaturan pada perangkat masing-masing.
+                    Jika Anda mengundang pasangan/anggota rumah tangga, mereka cukup memasukkan sandi yang sama <strong>1 kali</strong> saat login di perangkat masing-masing.
                   </li>
                   <li>
                     Boleh dikosongkan sekarang jika belum ingin mengaktifkan enkripsi.

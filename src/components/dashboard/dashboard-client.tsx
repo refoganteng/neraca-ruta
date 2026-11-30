@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowDownLeft,
-  ArrowLeftRight,
   ArrowUpRight,
   CheckCircle2,
   Circle,
@@ -22,9 +21,9 @@ import {
   calcDeltaPercent,
   cn,
   estimateMonthsRemaining,
-  formatDateID,
   formatIDR,
   MONTHS_ID,
+  TX_TYPE_LABELS,
 } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -277,21 +276,6 @@ export function DashboardClient({
       ? calcDeltaPercent(summary.month_saving, summary.prev_month_saving)
       : null;
 
-  const rawBudgetPercent =
-    summary && summary.total_monthly_budget > 0
-      ? Math.round((summary.month_expense / summary.total_monthly_budget) * 100)
-      : 0;
-  // Scale bar up to 125% (100% cutoff sits at 80% of track width)
-  const budgetFillWidth = Math.min(100, (rawBudgetPercent / 125) * 100);
-  const budgetBarColor =
-    rawBudgetPercent > 100
-      ? "bg-[#DC2626]"
-      : rawBudgetPercent >= 90
-        ? "bg-[#E07A47]"
-        : rawBudgetPercent >= 70
-          ? "bg-[#EAB308]"
-          : "bg-[#7CB518]";
-
   const freespaceAccounts = React.useMemo(
     () => (summary?.accounts ?? []).filter((a) => a.type === "freespace"),
     [summary]
@@ -359,6 +343,13 @@ export function DashboardClient({
               aria-hidden="true"
             />
           </Button>
+
+          <Link href="/wadah">
+            <Button type="button" variant="outline">
+              <Scale className="h-4 w-4" aria-hidden="true" />
+              Cek Balance
+            </Button>
+          </Link>
 
           <Button type="button" onClick={() => openQuickAdd("expense")}>
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -547,149 +538,88 @@ export function DashboardClient({
               </CardContent>
             </Card>
 
-            {/* Right: ALL Freespace Wallets + Quick Actions + Cek Saldo & Balance button at bottom */}
-            <Card className="xl:col-span-4 min-w-0 flex flex-col justify-between">
+            {/* Right: Compact Recent Transactions (Deskripsi, Jenis Transaksi, Nominal) */}
+            <Card className="xl:col-span-4 min-w-0 flex flex-col">
               <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
                 <div>
-                  <CardTitle>Wadah Freespace</CardTitle>
-                  <CardDescription>Semua dompet & rekening belanja</CardDescription>
+                  <CardTitle>Transaksi Terakhir</CardTitle>
+                  <CardDescription>Mutasi terbaru rumah tangga</CardDescription>
                 </div>
                 <Link
-                  href="/wadah"
+                  href="/transaksi"
                   className="text-xs font-medium text-[var(--accent-text)] hover:underline"
                 >
-                  Kelola
+                  Lihat Semua
                 </Link>
               </CardHeader>
-              <CardContent className="space-y-3.5 flex-1 flex flex-col justify-between">
-                <div className="space-y-3.5">
-                  <div className="divide-y divide-[var(--border-default)] rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]/60 px-3.5">
-                    {freespaceAccounts.length === 0 ? (
-                      <p className="py-4 text-xs text-[var(--text-muted)] text-center">
-                        Belum ada wadah Freespace.
-                      </p>
-                    ) : (
-                      freespaceAccounts.map((acc) => (
-                        <div
-                          key={acc.id}
-                          className="flex items-center justify-between py-2.5 text-xs"
-                        >
-                          <span className="font-medium text-[var(--text-primary)] truncate">
-                            {acc.name}
-                          </span>
-                          <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                            {formatIDR(acc.balance)}
-                          </span>
-                        </div>
-                      ))
-                    )}
+              <CardContent className="flex-1 flex flex-col">
+                {summary.recent_transactions.length === 0 ? (
+                  <div className="flex-1 flex flex-col items-center justify-center py-8 text-center space-y-2">
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Belum ada transaksi tercatat.
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => openQuickAdd("income")}
+                    >
+                      Catat Transaksi Pertama
+                    </Button>
                   </div>
-
-                  {/* 4 Quick Actions */}
-                  <div className="grid grid-cols-4 gap-2">
-                    {[
-                      { tab: "income" as const, label: "Masuk", icon: ArrowDownLeft },
-                      { tab: "expense" as const, label: "Keluar", icon: ArrowUpRight },
-                      { tab: "saving" as const, label: "Nabung", icon: PiggyBank },
-                      { tab: "move" as const, label: "Pindah", icon: ArrowLeftRight },
-                    ].map((act) => {
-                      const Icon = act.icon;
+                ) : (
+                  <ul className="divide-y divide-[var(--border-default)] rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]/50 px-3 max-h-[300px] overflow-y-auto">
+                    {summary.recent_transactions.map((tx) => {
+                      const isPositive =
+                        tx.type === "income" ||
+                        tx.type === "opening_balance" ||
+                        tx.type === "investment_return";
+                      const isExpense =
+                        tx.type === "expense" ||
+                        tx.type === "expense_from_saving";
+                      const typeVariant = isPositive
+                        ? "income"
+                        : isExpense
+                          ? "expense"
+                          : "saving";
                       return (
-                        <button
-                          key={act.tab}
-                          type="button"
-                          onClick={() => openQuickAdd(act.tab)}
-                          className="flex flex-col items-center justify-center gap-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] py-2.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] min-h-[56px]"
+                        <li
+                          key={tx.id}
+                          className="py-2.5 flex items-center justify-between gap-2.5"
                         >
-                          <Icon className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-                          <span>{act.label}</span>
-                        </button>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                              <DecryptedText value={tx.description} />
+                            </p>
+                            <Badge
+                              variant={typeVariant}
+                              className="text-[10px] px-1.5 py-0 font-medium"
+                            >
+                              {TX_TYPE_LABELS[tx.type] ?? tx.type}
+                            </Badge>
+                          </div>
+                          <span
+                            className={cn(
+                              "text-xs font-semibold tabular-nums shrink-0",
+                              isPositive
+                                ? "text-[var(--accent-text)]"
+                                : isExpense
+                                  ? "text-[var(--expense-text)]"
+                                  : "text-[var(--saving-text)]"
+                            )}
+                          >
+                            {isPositive ? "+" : isExpense ? "-" : ""}
+                            {formatIDR(tx.amount)}
+                          </span>
+                        </li>
                       );
                     })}
-                  </div>
-                </div>
-
-                {/* Reconciliation CTA placed cleanly at bottom of Wadah Freespace */}
-                <Link href="/wadah" className="block pt-1">
-                  <Button type="button" variant="outline" size="sm" className="w-full">
-                    <Scale className="h-3.5 w-3.5" aria-hidden="true" />
-                    Cek Saldo & Balance
-                  </Button>
-                </Link>
+                  </ul>
+                )}
               </CardContent>
             </Card>
           </div>
 
-          {/* ROW 3: Batas Pengeluaran Total (Solid Bar + 100% Cutoff with +25% Tolerance) */}
-          <Card>
-            <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-              <div>
-                <CardTitle>
-                  {isFullYear
-                    ? `Batas Pengeluaran Tahunan (${year})`
-                    : "Batas Pengeluaran Bulanan"}
-                </CardTitle>
-                <CardDescription>
-                  Realisasi pengeluaran vs total budget seluruh kategori (cutoff 100%, skala s.d. 125%)
-                </CardDescription>
-              </div>
-              <Link
-                href="/budget"
-                className="text-xs font-medium text-[var(--accent-text)] hover:underline"
-              >
-                Atur Budget
-              </Link>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <div className="relative pt-4 pb-1" aria-label={`Pemakaian budget ${rawBudgetPercent}%`}>
-                {/* 100% Cutoff Label */}
-                <span
-                  className="absolute top-0 -translate-x-1/2 text-[10px] font-semibold text-[var(--text-muted)]"
-                  style={{ left: "80%" }}
-                >
-                  100%
-                </span>
-                {/* Track (0% to 125%) */}
-                <div className="relative h-3.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-                  <div
-                    className={cn("h-full rounded-full transition-all", budgetBarColor)}
-                    style={{ width: `${budgetFillWidth}%` }}
-                  />
-                </div>
-                {/* 100% Vertical Cutoff Line */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-3.5 bottom-0.5 w-0.5 bg-[var(--text-primary)]/70"
-                  style={{ left: "80%" }}
-                />
-              </div>
-
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                  {formatIDR(summary.month_expense)}{" "}
-                  <span
-                    className={cn(
-                      "font-semibold",
-                      rawBudgetPercent > 100
-                        ? "text-[var(--danger-text)]"
-                        : rawBudgetPercent >= 90
-                          ? "text-[var(--expense-text)]"
-                          : rawBudgetPercent >= 70
-                            ? "text-[var(--saving-text)]"
-                            : "text-[var(--accent-text)]"
-                    )}
-                  >
-                    ({rawBudgetPercent}%)
-                  </span>
-                </span>
-                <span className="text-[var(--text-muted)] tabular-nums">
-                  Batas 100%: {formatIDR(summary.total_monthly_budget)}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* ROW 4: SECTION KHUSUS TABUNGAN (Kesehatan & Target [4] + Kumulatif Combo Chart + Filter Alokasi [8]) */}
+          {/* ROW 3: SECTION KHUSUS TABUNGAN */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
@@ -1185,88 +1115,6 @@ export function DashboardClient({
               </Card>
             </div>
           </section>
-
-          {/* ROW 6: Recent Transactions */}
-          <Card>
-            <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-              <div>
-                <CardTitle>Transaksi Terbaru</CardTitle>
-                <CardDescription>7 mutasi terakhir rumah tangga</CardDescription>
-              </div>
-              <Link
-                href="/transaksi"
-                className="text-xs font-medium text-[var(--accent-text)] hover:underline"
-              >
-                Lihat Semua
-              </Link>
-            </CardHeader>
-            <CardContent>
-              {summary.recent_transactions.length === 0 ? (
-                <div className="py-8 text-center space-y-2">
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Belum ada transaksi tercatat.
-                  </p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => openQuickAdd("income")}
-                  >
-                    Catat Transaksi Pertama
-                  </Button>
-                </div>
-              ) : (
-                <ul className="divide-y divide-[var(--border-default)]">
-                  {summary.recent_transactions.map((tx) => {
-                    const isPositive =
-                      tx.type === "income" ||
-                      tx.type === "opening_balance" ||
-                      tx.type === "investment_return";
-                    const isExpense =
-                      tx.type === "expense" || tx.type === "expense_from_saving";
-                    return (
-                      <li
-                        key={tx.id}
-                        className="py-2.5 flex items-start sm:items-center justify-between gap-3"
-                      >
-                        <div className="min-w-0 space-y-0.5">
-                          <p className="text-xs font-medium text-[var(--text-primary)] truncate">
-                            <DecryptedText value={tx.description} />
-                          </p>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                            <span>{formatDateID(tx.date)}</span>
-                            <span>•</span>
-                            <span>{tx.actor}</span>
-                            {tx.category_name ? (
-                              <>
-                                <span>•</span>
-                                <span>{tx.category_name}</span>
-                              </>
-                            ) : null}
-                            {tx.type === "expense_from_saving" ? (
-                              <Badge variant="saving">Dari Tabungan</Badge>
-                            ) : null}
-                          </div>
-                        </div>
-                        <span
-                          className={cn(
-                            "text-xs font-semibold tabular-nums shrink-0",
-                            isPositive
-                              ? "text-[var(--accent-text)]"
-                              : isExpense
-                                ? "text-[var(--expense-text)]"
-                                : "text-[var(--saving-text)]"
-                          )}
-                        >
-                          {isPositive ? "+" : isExpense ? "-" : ""}
-                          {formatIDR(tx.amount)}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
         </>
       ) : null}
 
