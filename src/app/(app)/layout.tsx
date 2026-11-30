@@ -14,6 +14,7 @@ import type {
   AccountWithBalance,
   CategoryItem,
   ExecutedScheduleNotice,
+  GoalWithBalance,
   ReminderItem,
   ScheduledTransactionItem,
 } from "@/types/database";
@@ -46,7 +47,10 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   // Fetch shared reminders, Freespace balances, and scheduled transactions in parallel
   let initialReminders: ReminderItem[] = [makeDefaultReminder(ctx.household.id)];
   let remindersTableReady = false;
+  let allAccounts: AccountWithBalance[] = [];
   let freespaceAccounts: AccountWithBalance[] = [];
+  let allGoals: GoalWithBalance[] = [];
+  let allCategories: CategoryItem[] = [];
   let initialSchedules: ScheduledTransactionItem[] = [];
   let justExecutedSchedules: ExecutedScheduleNotice[] = [];
   let isSuperAdmin = false;
@@ -61,7 +65,7 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
     const supabase = await createClient();
     const todayISO = getJakartaTodayISO();
 
-    const [remRes, accRes, schedRes, superRes, superHhRes, budgetRes] =
+    const [remRes, accRes, schedRes, superRes, superHhRes, budgetRes, goalsRes] =
       await Promise.all([
         supabase
           .from("reminders")
@@ -87,12 +91,20 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
           p_year: curYear,
           p_month: curMonth,
         }),
+        supabase.rpc("get_goal_balances", {
+          p_household_id: ctx.household.id,
+          p_year: curYear,
+          p_month: curMonth,
+        }),
       ]);
 
+    if (!goalsRes.error && Array.isArray(goalsRes.data)) {
+      allGoals = goalsRes.data as GoalWithBalance[];
+    }
+
     if (!budgetRes.error && Array.isArray(budgetRes.data)) {
-      const expCats = (budgetRes.data as CategoryItem[]).filter(
-        (c) => c.type === "expense"
-      );
+      allCategories = budgetRes.data as CategoryItem[];
+      const expCats = allCategories.filter((c) => c.type === "expense");
       currentMonthlyBudget = expCats.reduce(
         (sum, c) => sum + Number(c.monthly_budget || 0),
         0
@@ -149,9 +161,8 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
       initialReminders = remRes.data as ReminderItem[];
     }
     if (!accRes.error && Array.isArray(accRes.data)) {
-      freespaceAccounts = (accRes.data as AccountWithBalance[]).filter(
-        (a) => a.type === "freespace"
-      );
+      allAccounts = accRes.data as AccountWithBalance[];
+      freespaceAccounts = allAccounts.filter((a) => a.type === "freespace");
     }
     if (!schedRes.error && Array.isArray(schedRes.data)) {
       initialSchedules = schedRes.data as ScheduledTransactionItem[];
@@ -184,9 +195,8 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
               .order("next_run_date", { ascending: true }),
           ]);
           if (!refreshedAcc.error && Array.isArray(refreshedAcc.data)) {
-            freespaceAccounts = (refreshedAcc.data as AccountWithBalance[]).filter(
-              (a) => a.type === "freespace"
-            );
+            allAccounts = refreshedAcc.data as AccountWithBalance[];
+            freespaceAccounts = allAccounts.filter((a) => a.type === "freespace");
           }
           if (!refreshedSched.error && Array.isArray(refreshedSched.data)) {
             initialSchedules = refreshedSched.data as ScheduledTransactionItem[];
@@ -202,11 +212,15 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
     <AppShell
       household={ctx.household}
       currentMember={ctx.currentMember}
+      members={ctx.members}
       userEmail={ctx.user.email}
       userAvatar={ctx.user.avatarUrl}
       initialReminders={initialReminders}
       remindersTableReady={remindersTableReady}
+      allAccounts={allAccounts}
       freespaceAccounts={freespaceAccounts}
+      goals={allGoals}
+      categories={allCategories}
       initialSchedules={initialSchedules}
       justExecutedSchedules={justExecutedSchedules}
       isSuperAdmin={isSuperAdmin}

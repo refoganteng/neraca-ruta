@@ -376,6 +376,30 @@ export function ReportsClient({
         },
       });
 
+      // Creator footer & page numbers on all pages of Laporan PDF
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const totalPages = doc.getNumberOfPages();
+      for (let p = 1; p <= totalPages; p++) {
+        doc.setPage(p);
+        doc.setDrawColor(218, 211, 198);
+        doc.setLineWidth(0.25);
+        doc.line(14, pageHeight - 12, pageWidth - 14, pageHeight - 12);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 96, 89);
+        doc.text(
+          "NERUTA oleh Revo Nando | revonando.my.id | LinkedIn: Revo Nando | IG: @refonnddd",
+          14,
+          pageHeight - 7.5
+        );
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(63, 98, 18);
+        doc.text(`Halaman ${p} dari ${totalPages}`, pageWidth - 14, pageHeight - 7.5, {
+          align: "right",
+        });
+      }
+
       doc.save(`NERUTA-Laporan-${fileSlug}.pdf`);
     } finally {
       setExportingPdf(false);
@@ -385,128 +409,335 @@ export function ReportsClient({
   const handleDownloadRawExcel = async () => {
     setExportingXlsx(true);
     try {
-      const XLSX = await import("xlsx");
-      const wb = XLSX.utils.book_new();
+      const ExcelJS = await import("exceljs");
+      const wb = new ExcelJS.Workbook();
+      wb.creator = "Revo Nando (NERUTA - revonando.my.id)";
+      wb.created = new Date();
 
-      // Sheet 1: Ringkasan
-      const ringkasanRows = [
-        { Bagian: "Info", Keterangan: "Rumah Tangga", Nilai: householdName },
-        { Bagian: "Info", Keterangan: "Periode", Nilai: activeRange.label },
+      const THIN_BORDER = {
+        top: { style: "thin" as const, color: { argb: "FFE2D8C6" } },
+        left: { style: "thin" as const, color: { argb: "FFE2D8C6" } },
+        bottom: { style: "thin" as const, color: { argb: "FFE2D8C6" } },
+        right: { style: "thin" as const, color: { argb: "FFE2D8C6" } },
+      };
+
+      const styleWorksheet = (
+        sheetName: string,
+        headers: { header: string; key: string; isCurrency?: boolean }[],
+        dataRows: Record<string, string | number>[],
+        headerBgArgb: string,
+        options?: { autoFilter?: boolean }
+      ) => {
+        const ws = wb.addWorksheet(sheetName, {
+          views: [{ state: "frozen", ySplit: 1 }],
+        });
+
+        ws.columns = headers.map((h) => ({ header: h.header, key: h.key }));
+
+        // Style header row
+        const headerRow = ws.getRow(1);
+        headerRow.height = 26;
+        headerRow.eachCell((cell, colNumber) => {
+          const isCurr = headers[colNumber - 1]?.isCurrency;
+          cell.font = {
+            name: "Calibri",
+            size: 11,
+            bold: true,
+            color: { argb: "FFFFFFFF" },
+          };
+          cell.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: headerBgArgb },
+          };
+          cell.alignment = {
+            vertical: "middle",
+            horizontal: isCurr ? "right" : "left",
+          };
+          cell.border = THIN_BORDER;
+        });
+
+        // Add data rows with clean borders, zebra fill & currency format
+        dataRows.forEach((rowObj, idx) => {
+          const row = ws.addRow(rowObj);
+          row.height = 20;
+          const isBlankSeparator = Object.values(rowObj).every(
+            (v) => v === "" || v === null || v === undefined
+          );
+          const isZebra = !isBlankSeparator && idx % 2 === 1;
+
+          row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            const colMeta = headers[colNumber - 1];
+            cell.font = {
+              name: "Calibri",
+              size: 10.5,
+              color: { argb: "FF1F1B16" },
+            };
+            cell.alignment = {
+              vertical: "middle",
+              horizontal:
+                colMeta?.isCurrency && typeof cell.value === "number"
+                  ? "right"
+                  : "left",
+            };
+            if (colMeta?.isCurrency && typeof cell.value === "number") {
+              cell.numFmt = '"Rp "#,##0;-"Rp "#,##0;"Rp "0';
+            }
+            if (!isBlankSeparator) {
+              cell.border = THIN_BORDER;
+              if (isZebra) {
+                cell.fill = {
+                  type: "pattern",
+                  pattern: "solid",
+                  fgColor: { argb: "FFFAF7F2" },
+                };
+              }
+            }
+          });
+        });
+
+        // Auto-fit column widths precisely based on header + cell content length
+        headers.forEach((colMeta, i) => {
+          let maxLen = colMeta.header.length;
+          for (const rowObj of dataRows) {
+            const rawVal = rowObj[colMeta.key];
+            if (rawVal === null || rawVal === undefined || rawVal === "") continue;
+            const textLen =
+              colMeta.isCurrency && typeof rawVal === "number"
+                ? formatIDR(rawVal).length + 2
+                : String(rawVal).length;
+            if (textLen > maxLen) maxLen = textLen;
+          }
+          ws.getColumn(i + 1).width = Math.min(48, Math.max(12, maxLen + 4));
+        });
+
+        if (options?.autoFilter && dataRows.length > 0) {
+          ws.autoFilter = {
+            from: { row: 1, column: 1 },
+            to: { row: 1, column: headers.length },
+          };
+        }
+      };
+
+      // Sheet 1: Ringkasan (Olive Green Header)
+      const ringkasanRows: Record<string, string | number>[] = [
+        { bagian: "Info", keterangan: "Rumah Tangga", nilai: householdName },
+        { bagian: "Info", keterangan: "Periode", nilai: activeRange.label },
         {
-          Bagian: "Info",
-          Keterangan: "Rentang Tanggal",
-          Nilai: `${activeRange.start} s.d. ${activeRange.end}`,
-        },
-        { Bagian: "", Keterangan: "", Nilai: "" },
-        {
-          Bagian: "Arus Kas Periode",
-          Keterangan: "Total Pendapatan",
-          Nilai: metrics.totalIncome,
+          bagian: "Info",
+          keterangan: "Rentang Tanggal",
+          nilai: `${activeRange.start} s.d. ${activeRange.end}`,
         },
         {
-          Bagian: "Arus Kas Periode",
-          Keterangan: "Total Pengeluaran",
-          Nilai: metrics.totalExpense,
+          bagian: "Info",
+          keterangan: "Dibuat dengan NERUTA",
+          nilai: "Revo Nando | revonando.my.id | IG: @refonnddd",
+        },
+        { bagian: "", keterangan: "", nilai: "" },
+        {
+          bagian: "Arus Kas Periode",
+          keterangan: "Total Pendapatan",
+          nilai: metrics.totalIncome,
         },
         {
-          Bagian: "Arus Kas Periode",
-          Keterangan: "Total Setoran Tabungan",
-          Nilai: metrics.totalSaving,
+          bagian: "Arus Kas Periode",
+          keterangan: "Total Pengeluaran",
+          nilai: metrics.totalExpense,
         },
         {
-          Bagian: "Arus Kas Periode",
-          Keterangan: "Sisa Arus Kas",
-          Nilai: metrics.netCashflow,
-        },
-        { Bagian: "", Keterangan: "", Nilai: "" },
-        {
-          Bagian: "Neraca Saat Ini",
-          Keterangan: "Total Freespace",
-          Nilai: metrics.totalFreespace,
+          bagian: "Arus Kas Periode",
+          keterangan: "Total Setoran Tabungan",
+          nilai: metrics.totalSaving,
         },
         {
-          Bagian: "Neraca Saat Ini",
-          Keterangan: "Total Tabungan",
-          Nilai: metrics.totalSavingBalance,
+          bagian: "Arus Kas Periode",
+          keterangan: "Sisa Arus Kas",
+          nilai: metrics.netCashflow,
+        },
+        { bagian: "", keterangan: "", nilai: "" },
+        {
+          bagian: "Neraca Saat Ini",
+          keterangan: "Total Freespace",
+          nilai: metrics.totalFreespace,
         },
         {
-          Bagian: "Neraca Saat Ini",
-          Keterangan: "Total Kekayaan Bersih",
-          Nilai: metrics.totalNetWorth,
+          bagian: "Neraca Saat Ini",
+          keterangan: "Total Tabungan",
+          nilai: metrics.totalSavingBalance,
         },
-        { Bagian: "", Keterangan: "", Nilai: "" },
+        {
+          bagian: "Neraca Saat Ini",
+          keterangan: "Total Kekayaan Bersih",
+          nilai: metrics.totalNetWorth,
+        },
+        { bagian: "", keterangan: "", nilai: "" },
         ...accounts.map((a) => ({
-          Bagian: `Wadah (${a.type === "freespace" ? "Freespace" : "Tabungan"})`,
-          Keterangan: a.name,
-          Nilai: a.balance,
+          bagian: `Wadah (${a.type === "freespace" ? "Freespace" : "Tabungan"})`,
+          keterangan: a.name,
+          nilai: a.balance,
         })),
-        { Bagian: "", Keterangan: "", Nilai: "" },
+        { bagian: "", keterangan: "", nilai: "" },
         ...goals.map((g) => ({
-          Bagian: "Alokasi Tabungan",
-          Keterangan: `${g.name} (Target ${formatIDR(g.target_amount)})`,
-          Nilai: g.current_amount,
+          bagian: "Alokasi Tabungan",
+          keterangan: `${g.name} (Target ${formatIDR(g.target_amount)})`,
+          nilai: g.current_amount,
         })),
       ];
-      const wsRingkasan = XLSX.utils.json_to_sheet(ringkasanRows);
-      XLSX.utils.book_append_sheet(wb, wsRingkasan, "Ringkasan");
-
-      // Sheet 2: Pendapatan
-      const pendapatanRows = metrics.incomeRows.map((r) => ({
-        Tanggal: r.date,
-        Deskripsi: r.description,
-        Kategori: r.category?.name ?? "",
-        "Wadah Tujuan": r.target_account?.name ?? "",
-        Pelaku: r.actor_member?.display_name ?? r.actor ?? "Bersama",
-        Nominal: r.amount,
-        Catatan: r.notes ?? "",
-      }));
-      const wsPendapatan = XLSX.utils.json_to_sheet(
-        pendapatanRows.length > 0
-          ? pendapatanRows
-          : [{ Tanggal: "", Deskripsi: "Tidak ada data pendapatan", Nominal: 0 }]
+      styleWorksheet(
+        "Ringkasan",
+        [
+          { header: "Bagian", key: "bagian" },
+          { header: "Keterangan", key: "keterangan" },
+          { header: "Nilai", key: "nilai", isCurrency: true },
+        ],
+        ringkasanRows,
+        "FF3F6212"
       );
-      XLSX.utils.book_append_sheet(wb, wsPendapatan, "Pendapatan");
 
-      // Sheet 3: Pengeluaran
-      const pengeluaranRows = metrics.expenseRows.map((r) => ({
-        Tanggal: r.date,
-        Jenis: TX_TYPE_LABELS[r.type] ?? r.type,
-        Deskripsi: r.description,
-        Kategori: r.category?.name ?? "",
-        "Sumber Wadah": r.source_account?.name ?? "",
-        "Alokasi (Jika dr Tabungan)": r.source_goal?.name ?? "",
-        Pelaku: r.actor_member?.display_name ?? r.actor ?? "Bersama",
-        Nominal: r.amount,
-        Catatan: r.notes ?? "",
-      }));
-      const wsPengeluaran = XLSX.utils.json_to_sheet(
-        pengeluaranRows.length > 0
-          ? pengeluaranRows
-          : [{ Tanggal: "", Deskripsi: "Tidak ada data pengeluaran", Nominal: 0 }]
+      // Sheet 2: Pendapatan (Emerald Header)
+      const pendapatanRows: Record<string, string | number>[] =
+        metrics.incomeRows.length > 0
+          ? metrics.incomeRows.map((r) => ({
+              tanggal: r.date,
+              deskripsi: r.description,
+              kategori: r.category?.name ?? "",
+              wadahTujuan: r.target_account?.name ?? "",
+              pelaku: r.actor_member?.display_name ?? r.actor ?? "Bersama",
+              nominal: r.amount,
+              catatan: r.notes ?? "",
+            }))
+          : [
+              {
+                tanggal: "-",
+                deskripsi: "Tidak ada data pendapatan pada periode ini",
+                kategori: "",
+                wadahTujuan: "",
+                pelaku: "",
+                nominal: 0,
+                catatan: "",
+              },
+            ];
+      styleWorksheet(
+        "Pendapatan",
+        [
+          { header: "Tanggal", key: "tanggal" },
+          { header: "Deskripsi", key: "deskripsi" },
+          { header: "Kategori", key: "kategori" },
+          { header: "Wadah Tujuan", key: "wadahTujuan" },
+          { header: "Pelaku", key: "pelaku" },
+          { header: "Nominal", key: "nominal", isCurrency: true },
+          { header: "Catatan", key: "catatan" },
+        ],
+        pendapatanRows,
+        "FF065F46",
+        { autoFilter: true }
       );
-      XLSX.utils.book_append_sheet(wb, wsPengeluaran, "Pengeluaran");
 
-      // Sheet 4: Tabungan
-      const tabunganRows = metrics.savingRows.map((r) => ({
-        Tanggal: r.date,
-        Jenis: TX_TYPE_LABELS[r.type] ?? r.type,
-        Deskripsi: r.description,
-        "Dari Wadah": r.source_account?.name ?? "",
-        "Ke Wadah": r.target_account?.name ?? "",
-        "Alokasi Asal": r.source_goal?.name ?? "",
-        "Alokasi Tujuan": r.target_goal?.name ?? "",
-        Pelaku: r.actor_member?.display_name ?? r.actor ?? "Bersama",
-        Nominal: r.amount,
-        Catatan: r.notes ?? "",
-      }));
-      const wsTabungan = XLSX.utils.json_to_sheet(
-        tabunganRows.length > 0
-          ? tabunganRows
-          : [{ Tanggal: "", Deskripsi: "Tidak ada data tabungan", Nominal: 0 }]
+      // Sheet 3: Pengeluaran (Terracotta Header)
+      const pengeluaranRows: Record<string, string | number>[] =
+        metrics.expenseRows.length > 0
+          ? metrics.expenseRows.map((r) => ({
+              tanggal: r.date,
+              jenis: TX_TYPE_LABELS[r.type] ?? r.type,
+              deskripsi: r.description,
+              kategori: r.category?.name ?? "",
+              sumberWadah: r.source_account?.name ?? "",
+              alokasi: r.source_goal?.name ?? "",
+              pelaku: r.actor_member?.display_name ?? r.actor ?? "Bersama",
+              nominal: r.amount,
+              catatan: r.notes ?? "",
+            }))
+          : [
+              {
+                tanggal: "-",
+                jenis: "",
+                deskripsi: "Tidak ada data pengeluaran pada periode ini",
+                kategori: "",
+                sumberWadah: "",
+                alokasi: "",
+                pelaku: "",
+                nominal: 0,
+                catatan: "",
+              },
+            ];
+      styleWorksheet(
+        "Pengeluaran",
+        [
+          { header: "Tanggal", key: "tanggal" },
+          { header: "Jenis", key: "jenis" },
+          { header: "Deskripsi", key: "deskripsi" },
+          { header: "Kategori", key: "kategori" },
+          { header: "Sumber Wadah", key: "sumberWadah" },
+          { header: "Alokasi (Jika dr Tabungan)", key: "alokasi" },
+          { header: "Pelaku", key: "pelaku" },
+          { header: "Nominal", key: "nominal", isCurrency: true },
+          { header: "Catatan", key: "catatan" },
+        ],
+        pengeluaranRows,
+        "FF9A3412",
+        { autoFilter: true }
       );
-      XLSX.utils.book_append_sheet(wb, wsTabungan, "Tabungan");
 
-      XLSX.writeFile(wb, `NERUTA-RawData-${fileSlug}.xlsx`);
+      // Sheet 4: Tabungan (Warm Amber Header)
+      const tabunganRows: Record<string, string | number>[] =
+        metrics.savingRows.length > 0
+          ? metrics.savingRows.map((r) => ({
+              tanggal: r.date,
+              jenis: TX_TYPE_LABELS[r.type] ?? r.type,
+              deskripsi: r.description,
+              dariWadah: r.source_account?.name ?? "",
+              keWadah: r.target_account?.name ?? "",
+              alokasiAsal: r.source_goal?.name ?? "",
+              alokasiTujuan: r.target_goal?.name ?? "",
+              pelaku: r.actor_member?.display_name ?? r.actor ?? "Bersama",
+              nominal: r.amount,
+              catatan: r.notes ?? "",
+            }))
+          : [
+              {
+                tanggal: "-",
+                jenis: "",
+                deskripsi: "Tidak ada data tabungan pada periode ini",
+                dariWadah: "",
+                keWadah: "",
+                alokasiAsal: "",
+                alokasiTujuan: "",
+                pelaku: "",
+                nominal: 0,
+                catatan: "",
+              },
+            ];
+      styleWorksheet(
+        "Tabungan",
+        [
+          { header: "Tanggal", key: "tanggal" },
+          { header: "Jenis", key: "jenis" },
+          { header: "Deskripsi", key: "deskripsi" },
+          { header: "Dari Wadah", key: "dariWadah" },
+          { header: "Ke Wadah", key: "keWadah" },
+          { header: "Alokasi Asal", key: "alokasiAsal" },
+          { header: "Alokasi Tujuan", key: "alokasiTujuan" },
+          { header: "Pelaku", key: "pelaku" },
+          { header: "Nominal", key: "nominal", isCurrency: true },
+          { header: "Catatan", key: "catatan" },
+        ],
+        tabunganRows,
+        "FF854D0E",
+        { autoFilter: true }
+      );
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `NERUTA-RawData-${fileSlug}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
     } finally {
       setExportingXlsx(false);
     }

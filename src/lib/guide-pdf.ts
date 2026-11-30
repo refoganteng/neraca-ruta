@@ -148,10 +148,10 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
     y + 20
   );
 
-  doc.setFontSize(8.5);
+  doc.setFontSize(8.2);
   doc.setTextColor(220, 234, 200);
   doc.text(
-    "Web App: https://neruta.vercel.app  |  Open-Source: github.com/refoganteng/neraca-ruta",
+    "Dibuat oleh Revo Nando  |  Web: revonando.my.id  |  LinkedIn: Revo Nando  |  Instagram: @refonnddd",
     marginX + 7,
     y + 28
   );
@@ -308,7 +308,7 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
   );
   addBullet(
     "Tampilan Mobile (HP)",
-    "Dilengkapi Topbar bersih (tombol Burger Menu, Logo NERUTA, Baterai, Mata, Tema, Avatar Akun), Burger Drawer berisi seluruh menu lengkap beserta ringkasan Freespace, dan Bottom Navigation untuk akses cepat 1-tap ke Dashboard, Transaksi, Catat (+), Wadah, dan Tabungan."
+    "Dilengkapi Topbar bersih (tombol Burger Menu, Logo NERUTA / Judul Halaman, Baterai, Mata, Tema, Avatar Akun), Burger Drawer berisi seluruh menu lengkap beserta ringkasan Freespace, dan Bottom Navigation dengan tombol '+' di tengah yang langsung membuka drawer Catat Transaksi secara instan di halaman mana pun."
   );
 
   // =========================================================================
@@ -458,7 +458,12 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
   );
   addBullet(
     "Tentang NERUTA & Dokumen Legal (/tentang)",
-    "Akses panduan pengguna ini, tautan Kebijakan Privasi (/privacy), Ketentuan Layanan (/terms), serta repositori open-source NERUTA kapan saja dari bagian bawah sidebar."
+    "Akses panduan pengguna ini, tautan Kebijakan Privasi (/privacy), Ketentuan Layanan (/terms), serta profil pembuat NERUTA kapan saja dari bagian bawah sidebar."
+  );
+
+  addCallout(
+    "Tentang Pembuat NERUTA",
+    "Aplikasi NERUTA (Neraca Rumah Tangga) dirancang dan dikembangkan oleh Revo Nando. Website: revonando.my.id  |  LinkedIn: Revo Nando  |  Instagram: @refonnddd  |  GitHub: Refonando."
   );
 
   // =========================================================================
@@ -472,10 +477,10 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
     doc.line(marginX, pageHeight - 12, pageWidth - marginX, pageHeight - 12);
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
+    doc.setFontSize(7.5);
     doc.setTextColor(...COLOR_MUTED);
     doc.text(
-      "Panduan Pengguna NERUTA (Neraca Rumah Tangga) | neruta.vercel.app",
+      "NERUTA oleh Revo Nando | revonando.my.id | LinkedIn: Revo Nando | IG: @refonnddd",
       marginX,
       pageHeight - 7.5
     );

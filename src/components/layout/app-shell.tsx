@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme-provider";
 import { CreatorFooter } from "@/components/layout/creator-footer";
 import { InstallPwaButton } from "@/components/pwa/install-pwa-button";
+import { PullToRefresh } from "@/components/pwa/pull-to-refresh";
 import { ReminderPopup } from "@/components/reminders/reminder-popup";
 import {
   ReminderProvider,
@@ -41,9 +42,12 @@ import { PrivacyToggleButton } from "@/components/layout/privacy-toggle-button";
 import { BudgetBatteryIndicator } from "@/components/layout/budget-battery-indicator";
 import { CryptoProvider } from "@/components/crypto/crypto-provider";
 import { FamilyKeyPromptModal } from "@/components/crypto/family-key-prompt-modal";
+import { QuickAddModal } from "@/components/transactions/quick-add-modal";
 import type {
   AccountWithBalance,
+  CategoryItem,
   ExecutedScheduleNotice,
+  GoalWithBalance,
   Household,
   HouseholdMember,
   ReminderItem,
@@ -53,11 +57,15 @@ import type {
 interface AppShellProps {
   household: Household;
   currentMember: HouseholdMember | null;
+  members: HouseholdMember[];
   userEmail: string;
   userAvatar: string | null;
   initialReminders: ReminderItem[];
   remindersTableReady: boolean;
+  allAccounts: AccountWithBalance[];
   freespaceAccounts: AccountWithBalance[];
+  goals: GoalWithBalance[];
+  categories: CategoryItem[];
   initialSchedules: ScheduledTransactionItem[];
   justExecutedSchedules: ExecutedScheduleNotice[];
   isSuperAdmin?: boolean;
@@ -100,9 +108,13 @@ export function AppShell(props: AppShellProps) {
 function AppShellInner({
   household,
   currentMember,
+  members,
   userEmail,
   userAvatar,
+  allAccounts,
   freespaceAccounts,
+  goals,
+  categories,
   initialSchedules,
   justExecutedSchedules,
   pendingAccessCount = 0,
@@ -116,6 +128,7 @@ function AppShellInner({
   const { theme, toggleTheme } = useTheme();
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [mobileQuickOpen, setMobileQuickOpen] = React.useState(false);
   const { hydrated: remindersReady, dueToday, openPopup } = useReminders();
   const dueCount = remindersReady ? dueToday.length : 0;
 
@@ -588,20 +601,21 @@ function AppShellInner({
         })}
 
         <div className="flex flex-col items-center justify-end">
-          <Link
-            href="/cepat"
-            aria-label="Catat transaksi cepat"
+          <button
+            type="button"
+            onClick={() => setMobileQuickOpen(true)}
+            aria-label="Catat transaksi baru"
             className={cn(
               "-mt-5 flex h-13 w-13 items-center justify-center rounded-2xl bg-[var(--accent-solid)] text-white shadow-lg shadow-[var(--accent-solid)]/30 ring-4 ring-[var(--bg-surface)] transition-transform active:scale-95",
-              pathname.startsWith("/cepat") && "ring-[var(--accent-tint)]"
+              mobileQuickOpen && "ring-[var(--accent-tint)]"
             )}
           >
             <Plus className="h-6 w-6 stroke-[2.5]" aria-hidden="true" />
-          </Link>
+          </button>
           <span
             className={cn(
               "mt-1 text-[10px] font-semibold",
-              pathname.startsWith("/cepat")
+              mobileQuickOpen
                 ? "text-[var(--accent-text)]"
                 : "text-[var(--text-muted)]"
             )}
@@ -825,11 +839,28 @@ function AppShellInner({
         </div>
       ) : null}
 
+      {/* Mobile Pull-to-Refresh gesture */}
+      <PullToRefresh />
+
       {/* Auto-triggered Monthly Reminder Popup */}
       <ReminderPopup />
 
       {/* First-login Family Encryption Key Prompt (exempt for Super Admin) */}
       <FamilyKeyPromptModal householdName={household.name} />
+
+      {/* Global Quick Add Transaction Bottom Sheet Drawer (triggered from Mobile + FAB on any page) */}
+      <QuickAddModal
+        open={mobileQuickOpen}
+        onClose={() => setMobileQuickOpen(false)}
+        defaultTab="expense"
+        householdId={household.id}
+        currentMember={currentMember}
+        members={members}
+        accounts={allAccounts}
+        goals={goals}
+        categories={categories}
+        onSaved={() => router.refresh()}
+      />
     </div>
   );
 }

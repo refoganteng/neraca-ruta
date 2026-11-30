@@ -214,6 +214,44 @@ html:not(.privacy-hidden) canvas {
   }
 }
 
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background-color: #DCD0BC;
+  background-image: linear-gradient(
+    90deg,
+    #DCD0BC 0%,
+    #EDE5D6 45%,
+    #F5EFE4 50%,
+    #EDE5D6 55%,
+    #DCD0BC 100%
+  );
+  background-size: 200% 100%;
+  border: 1px solid rgba(112, 102, 90, 0.14);
+  animation: skeletonShimmer 1.6s ease-in-out infinite;
+}
+
+.dark .skeleton-shimmer {
+  background-color: #293329;
+  background-image: linear-gradient(
+    90deg,
+    #293329 0%,
+    #364436 45%,
+    #415241 50%,
+    #364436 55%,
+    #293329 100%
+  );
+  background-size: 200% 100%;
+  border: 1px solid rgba(184, 194, 182, 0.14);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
