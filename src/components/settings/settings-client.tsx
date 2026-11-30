@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   Check,
   Eye,
   EyeOff,
@@ -20,6 +21,7 @@ import { cn, FAMILY_ROLE_LABELS, formatDateID } from "@/lib/utils";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
 import { InstallPwaButton } from "@/components/pwa/install-pwa-button";
 import { Badge, Input, Label } from "@/components/ui/primitives";
 import {
@@ -213,12 +215,51 @@ export function SettingsClient({
     router.refresh();
   };
 
-  const handleDeleteAccessRequest = async (req: AppAccessRequest) => {
-    if (!window.confirm(`Hapus riwayat permintaan akses "${req.email}"?`)) return;
+  const [deleteTarget, setDeleteTarget] = React.useState<AppAccessRequest | null>(
+    null
+  );
+  const [deleteConfirmEmail, setDeleteConfirmEmail] = React.useState("");
+
+  const openDeleteAccessModal = (req: AppAccessRequest) => {
+    setDeleteTarget(req);
+    setDeleteConfirmEmail("");
+  };
+
+  const handleConfirmDeleteAccessRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    if (
+      deleteConfirmEmail.trim().toLowerCase() !==
+      deleteTarget.email.trim().toLowerCase()
+    ) {
+      return;
+    }
+
+    const req = deleteTarget;
     setReqBusyId(req.id);
+    setErrorMsg(null);
     const supabase = createClient();
-    await supabase.from("app_access_requests").delete().eq("id", req.id);
+    const { error: rpcErr } = await supabase.rpc(
+      "super_admin_delete_access_and_household",
+      { p_request_id: req.id }
+    );
+    if (rpcErr) {
+      // Fallback if migration 007 hasn't been applied yet
+      const { error: delErr } = await supabase
+        .from("app_access_requests")
+        .delete()
+        .eq("id", req.id);
+      if (delErr) {
+        setErrorMsg(delErr.message);
+      }
+    } else {
+      setMessage(
+        `Akses dan data rumah tangga buatan ${req.email} telah dihapus.`
+      );
+    }
     setReqBusyId(null);
+    setDeleteTarget(null);
+    setDeleteConfirmEmail("");
     await reloadAccessRequests();
     router.refresh();
   };
@@ -664,7 +705,7 @@ export function SettingsClient({
                             variant="ghost"
                             size="icon"
                             disabled={isBusyRow}
-                            onClick={() => void handleDeleteAccessRequest(req)}
+                            onClick={() => openDeleteAccessModal(req)}
                             aria-label={`Hapus permintaan ${req.email}`}
                             className="h-8 w-8 ml-auto text-[var(--text-muted)] hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
                           >
@@ -680,6 +721,90 @@ export function SettingsClient({
           </Card>
         ) : null}
       </div>
+
+      {/* Confirmation Modal for Destructive Account + Household Deletion */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (reqBusyId) return;
+          setDeleteTarget(null);
+          setDeleteConfirmEmail("");
+        }}
+        title="Konfirmasi Hapus Akun"
+        description="Tindakan ini permanen dan tidak bisa dibatalkan."
+        centered
+      >
+        {deleteTarget ? (
+          <form onSubmit={handleConfirmDeleteAccessRequest} className="space-y-4">
+            <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3.5 text-xs text-[var(--danger-text)] leading-relaxed flex items-start gap-2.5">
+              <AlertTriangle
+                className="h-4 w-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <div className="space-y-1">
+                <p className="font-semibold">
+                  Akses dan seluruh data rumah tangga buatan akun ini akan
+                  dihapus permanen
+                </p>
+                <p>
+                  Menghapus{" "}
+                  <span className="font-semibold break-all">
+                    {deleteTarget.email}
+                  </span>{" "}
+                  akan ikut menghapus rumah tangga, wadah, kategori, tabungan,
+                  dan semua transaksi yang pernah dibuat oleh akun tersebut.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="confirm-delete-email">
+                Ketik ulang email untuk konfirmasi:{" "}
+                <span className="font-mono text-[var(--text-primary)] select-all">
+                  {deleteTarget.email}
+                </span>
+              </Label>
+              <Input
+                id="confirm-delete-email"
+                type="email"
+                value={deleteConfirmEmail}
+                onChange={(e) => setDeleteConfirmEmail(e.target.value)}
+                placeholder={deleteTarget.email}
+                autoComplete="off"
+                autoFocus
+                className="h-10"
+              />
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={Boolean(reqBusyId)}
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteConfirmEmail("");
+                }}
+                className="w-full sm:w-auto"
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  Boolean(reqBusyId) ||
+                  deleteConfirmEmail.trim().toLowerCase() !==
+                    deleteTarget.email.trim().toLowerCase()
+                }
+                className="w-full sm:w-auto bg-[var(--danger-solid)] hover:bg-[var(--danger-solid)]/90 text-white"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                {reqBusyId ? "Menghapus..." : "Hapus Permanen"}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </Modal>
     </div>
   );
 }

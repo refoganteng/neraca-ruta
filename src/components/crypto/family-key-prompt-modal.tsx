@@ -80,8 +80,8 @@ export function FamilyKeyPromptModal({
             <p>
               Sandi Keluarga dipakai untuk membaca dan mengenkripsi deskripsi
               serta catatan transaksi rumah tangga Anda. Jika belum tahu,
-              tanyakan kepada Kepala Keluarga (Admin Ruta). Cukup dimasukkan
-              sekali di browser ini.
+              tanyakan kepada Admin Ruta (pembuat akun rumah tangga). Cukup
+              dimasukkan sekali di browser ini.
             </p>
           </div>
         </div>

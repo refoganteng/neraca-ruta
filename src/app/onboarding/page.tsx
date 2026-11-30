@@ -515,6 +515,11 @@ export default function OnboardingPage() {
                         <SelectItem value="lainnya">Lainnya</SelectItem>
                       </SelectContent>
                     </ShadcnSelect>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Siapa pun yang mendaftar (termasuk Istri) otomatis menjadi
+                      Admin Ruta dan bisa menambahkan Kepala Ruta, Suami, Istri,
+                      maupun Anak di menu Pengaturan.
+                    </p>
                   </div>
                 </div>
               </div>
