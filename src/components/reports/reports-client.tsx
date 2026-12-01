@@ -389,7 +389,7 @@ export function ReportsClient({
         doc.setFontSize(7.5);
         doc.setTextColor(100, 96, 89);
         doc.text(
-          "NERUTA oleh Revo Nando | revonando.my.id | LinkedIn: Revo Nando | IG: @refonnddd",
+          "neruta.my.id | Revo Nando | revonando.my.id | LinkedIn: Revo Nando | IG: @refonnddd",
           14,
           pageHeight - 7.5
         );
@@ -411,7 +411,7 @@ export function ReportsClient({
     try {
       const ExcelJS = await import("exceljs");
       const wb = new ExcelJS.Workbook();
-      wb.creator = "Revo Nando (NERUTA - revonando.my.id)";
+      wb.creator = "Revo Nando (neruta.my.id | revonando.my.id)";
       wb.created = new Date();
 
       const THIN_BORDER = {
@@ -530,8 +530,8 @@ export function ReportsClient({
         },
         {
           bagian: "Info",
-          keterangan: "Dibuat dengan NERUTA",
-          nilai: "Revo Nando | revonando.my.id | IG: @refonnddd",
+          keterangan: "Aplikasi",
+          nilai: "NERUTA (neruta.my.id) | Revo Nando | revonando.my.id | IG: @refonnddd",
         },
         { bagian: "", keterangan: "", nilai: "" },
         {

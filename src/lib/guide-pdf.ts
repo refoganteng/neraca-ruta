@@ -148,10 +148,10 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
     y + 20
   );
 
-  doc.setFontSize(8.2);
+  doc.setFontSize(8);
   doc.setTextColor(220, 234, 200);
   doc.text(
-    "Dibuat oleh Revo Nando  |  Web: revonando.my.id  |  LinkedIn: Revo Nando  |  Instagram: @refonnddd",
+    "https://neruta.my.id  |  Revo Nando (revonando.my.id)  |  LinkedIn: Revo Nando  |  IG: @refonnddd",
     marginX + 7,
     y + 28
   );
@@ -463,7 +463,7 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
 
   addCallout(
     "Tentang Pembuat NERUTA",
-    "Aplikasi NERUTA (Neraca Rumah Tangga) dirancang dan dikembangkan oleh Revo Nando. Website: revonando.my.id  |  LinkedIn: Revo Nando  |  Instagram: @refonnddd  |  GitHub: Refonando."
+    "Aplikasi NERUTA (https://neruta.my.id) dirancang dan dikembangkan oleh Revo Nando. Website: revonando.my.id  |  LinkedIn: Revo Nando  |  Instagram: @refonnddd  |  GitHub: Refonando."
   );
 
   // =========================================================================
@@ -480,7 +480,7 @@ export async function downloadNerutaGuidePdf(): Promise<void> {
     doc.setFontSize(7.5);
     doc.setTextColor(...COLOR_MUTED);
     doc.text(
-      "NERUTA oleh Revo Nando | revonando.my.id | LinkedIn: Revo Nando | IG: @refonnddd",
+      "neruta.my.id | Revo Nando | revonando.my.id | LinkedIn: Revo Nando | IG: @refonnddd",
       marginX,
       pageHeight - 7.5
     );
