@@ -8,16 +8,8 @@ export default function LaporanLoading() {
         <Skeleton className="h-4 w-80" />
       </div>
 
-      {/* Period Selector Card */}
-      <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-4">
-        <Skeleton className="h-5 w-36" />
-        <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-9 w-28 rounded-xl" />
-          <Skeleton className="h-9 w-36 rounded-xl" />
-          <Skeleton className="h-9 w-36 rounded-xl" />
-          <Skeleton className="h-9 w-40 rounded-xl" />
-        </div>
-      </div>
+      {/* Period Selector */}
+      <Skeleton className="h-28 w-full rounded-2xl" />
 
       {/* 4 Preview KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

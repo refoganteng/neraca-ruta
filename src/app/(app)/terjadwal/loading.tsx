@@ -21,13 +21,10 @@ export default function TerjadwalLoading() {
       {/* 3 Grouped Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {Array.from({ length: 3 }).map((_, col) => (
-          <div
-            key={col}
-            className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 space-y-3"
-          >
-            <Skeleton className="h-5 w-36" />
-            <Skeleton className="h-24 w-full rounded-xl" />
-            <Skeleton className="h-24 w-full rounded-xl" />
+          <div key={col} className="space-y-3">
+            <Skeleton className="h-6 w-36" />
+            <Skeleton className="h-28 w-full rounded-2xl" />
+            <Skeleton className="h-28 w-full rounded-2xl" />
           </div>
         ))}
       </div>

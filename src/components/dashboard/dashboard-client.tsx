@@ -531,18 +531,7 @@ export function DashboardClient({
                   <Badge variant="neutral">Jan - Des {year}</Badge>
                 )}
               </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-xs bg-[var(--accent-fill)]" /> Pendapatan
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-xs bg-[var(--saving-fill)]" /> Tabungan
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-xs bg-[var(--expense-fill)]" /> Pengeluaran
-                  </span>
-                </div>
+              <CardContent>
                 <CashflowChart series={summary.monthly_series} />
               </CardContent>
             </Card>
@@ -1008,15 +997,11 @@ export function DashboardClient({
                           1
                         );
                         return expenseCategories.map((cat, idx) => {
-                          const sharePct =
-                            summary.month_expense > 0
-                              ? Math.round((cat.amount / summary.month_expense) * 100)
-                              : 0;
                           const hasBudget = cat.budget > 0;
                           const rawCatPct = hasBudget
                             ? Math.round((cat.amount / cat.budget) * 100)
-                            : Math.round((cat.amount / maxCatAmount) * 100);
-                          // Scale 0..125% (100% cutoff at 80% of track width)
+                            : 0;
+                          // Visual 0..125% scale purely to show overflow past 100% cutoff tick (at 80% track width)
                           const fillWidth = hasBudget
                             ? Math.min(100, (rawCatPct / 125) * 100)
                             : Math.min(80, (cat.amount / maxCatAmount) * 80);
@@ -1031,7 +1016,7 @@ export function DashboardClient({
                                   : "bg-[#7CB518]";
 
                           return (
-                            <div key={cat.name} className="space-y-1">
+                            <div key={cat.name} className="space-y-1.5">
                               <div className="flex items-center justify-between gap-2 text-xs">
                                 <span className="flex items-center gap-1.5 min-w-0">
                                   <span className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums w-5 shrink-0">
@@ -1041,17 +1026,26 @@ export function DashboardClient({
                                     {cat.name}
                                   </span>
                                 </span>
-                                <span className="flex items-center gap-2 shrink-0 tabular-nums">
+                                <span className="flex items-baseline gap-1 shrink-0 tabular-nums text-right">
                                   <span className="font-semibold text-[var(--text-primary)]">
                                     {formatIDR(cat.amount, true)}
                                   </span>
-                                  <span className="text-[var(--text-muted)] w-8 text-right">
-                                    {sharePct}%
-                                  </span>
+                                  {hasBudget ? (
+                                    <span className="text-[11px] text-[var(--text-muted)]">
+                                      / {formatIDR(cat.budget, true)}
+                                    </span>
+                                  ) : null}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-2 pl-6">
-                                <div className="relative flex-1 h-2 rounded-full bg-[var(--bg-subtle)]">
+                              <div className="flex items-center gap-2.5 pl-6">
+                                <div
+                                  className="relative flex-1 h-2 rounded-full bg-[var(--bg-subtle)]"
+                                  title={
+                                    hasBudget
+                                      ? `Aktual ${formatIDR(cat.amount)} dari budget ${formatIDR(cat.budget)} (${rawCatPct}%)`
+                                      : `Aktual ${formatIDR(cat.amount)} (Non-rutin)`
+                                  }
+                                >
                                   <div
                                     className={cn(
                                       "h-full rounded-full transition-all",
@@ -1059,7 +1053,7 @@ export function DashboardClient({
                                     )}
                                     style={{ width: `${Math.max(fillWidth, 3)}%` }}
                                   />
-                                  {/* 100% Cutoff line (at 80% of 125% scale) */}
+                                  {/* 100% Cutoff line (at 80% of 125% visual track) */}
                                   {hasBudget ? (
                                     <div
                                       aria-hidden="true"
@@ -1070,14 +1064,18 @@ export function DashboardClient({
                                 </div>
                                 <span
                                   className={cn(
-                                    "text-[10px] tabular-nums w-16 text-right shrink-0",
+                                    "text-[11px] tabular-nums min-w-[60px] text-right shrink-0",
                                     hasBudget && rawCatPct > 100
                                       ? "text-[var(--danger-text)] font-semibold"
-                                      : "text-[var(--text-muted)]"
+                                      : hasBudget && rawCatPct >= 90
+                                        ? "text-[var(--expense-text)] font-medium"
+                                        : "text-[var(--text-muted)]"
                                   )}
                                 >
                                   {hasBudget
-                                    ? `${rawCatPct}%`
+                                    ? rawCatPct > 100
+                                      ? `${rawCatPct}% Over`
+                                      : `${rawCatPct}%`
                                     : "Non-rutin"}
                                 </span>
                               </div>

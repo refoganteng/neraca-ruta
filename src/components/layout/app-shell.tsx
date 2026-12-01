@@ -22,6 +22,7 @@ import {
   Settings,
   SlidersHorizontal,
   Sun,
+  Users,
   Wallet,
   X,
 } from "lucide-react";
@@ -117,6 +118,7 @@ function AppShellInner({
   categories,
   initialSchedules,
   justExecutedSchedules,
+  isSuperAdmin = false,
   pendingAccessCount = 0,
   monthExpense = 0,
   monthlyBudget = 0,
@@ -131,6 +133,17 @@ function AppShellInner({
   const [mobileQuickOpen, setMobileQuickOpen] = React.useState(false);
   const { hydrated: remindersReady, dueToday, openPopup } = useReminders();
   const dueCount = remindersReady ? dueToday.length : 0;
+
+  const sidebarNavItems = React.useMemo(
+    () =>
+      isSuperAdmin
+        ? [
+            ...NAV_ITEMS,
+            { href: "/manajemen-user", label: "Manajemen User", icon: Users },
+          ]
+        : NAV_ITEMS,
+    [isSuperAdmin]
+  );
 
   React.useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -173,6 +186,7 @@ function AppShellInner({
     if (pathname.startsWith("/laporan")) return "Laporan";
     if (pathname.startsWith("/reminder")) return "Reminder";
     if (pathname.startsWith("/pengaturan")) return "Pengaturan";
+    if (pathname.startsWith("/manajemen-user")) return "Manajemen User";
     if (pathname.startsWith("/tentang")) return "Tentang NERUTA";
     return "Dashboard";
   }, [pathname]);
@@ -220,14 +234,14 @@ function AppShellInner({
         </div>
 
         <nav className="flex-1 p-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {sidebarNavItems.map((item) => {
             const Icon = item.icon;
             const active =
               item.href === "/"
                 ? pathname === "/"
                 : pathname.startsWith(item.href);
             const showPendingBadge =
-              item.href === "/pengaturan" && pendingAccessCount > 0;
+              item.href === "/manajemen-user" && pendingAccessCount > 0;
             return (
               <Link
                 key={item.href}
@@ -696,14 +710,14 @@ function AppShellInner({
 
             <div className="flex-1 overflow-y-auto p-3 space-y-3">
               <nav aria-label="Menu utama mobile" className="space-y-1">
-                {NAV_ITEMS.map((item) => {
+                {sidebarNavItems.map((item) => {
                   const Icon = item.icon;
                   const active =
                     item.href === "/"
                       ? pathname === "/"
                       : pathname.startsWith(item.href);
                   const showPendingBadge =
-                    item.href === "/pengaturan" && pendingAccessCount > 0;
+                    item.href === "/manajemen-user" && pendingAccessCount > 0;
                   return (
                     <Link
                       key={item.href}

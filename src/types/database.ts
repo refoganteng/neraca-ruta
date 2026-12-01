@@ -215,3 +215,11 @@ export interface AppAccessRequest {
   reviewed_at: string | null;
   created_at: string;
 }
+
+export interface SuperAdminUserOverview extends AppAccessRequest {
+  has_household: boolean;
+  household_name: string | null;
+  household_member_count: number;
+  transaction_count: number;
+  last_tx_date: string | null;
+}

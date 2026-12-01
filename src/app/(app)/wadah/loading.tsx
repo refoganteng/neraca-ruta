@@ -19,19 +19,18 @@ export default function WadahLoading() {
       </div>
 
       {/* Freespace Group */}
-      <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
-        <Skeleton className="h-5 w-52" />
-        <Skeleton className="h-3.5 w-72" />
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-20 w-full rounded-xl" />
+      <div className="space-y-2.5">
+        <Skeleton className="h-5 w-48" />
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className="h-16 w-full rounded-2xl" />
         ))}
       </div>
 
       {/* Saving Group */}
-      <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
-        <Skeleton className="h-5 w-52" />
+      <div className="space-y-2.5">
+        <Skeleton className="h-5 w-48" />
         {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} className="h-20 w-full rounded-xl" />
+          <Skeleton key={i} className="h-16 w-full rounded-2xl" />
         ))}
       </div>
     </div>

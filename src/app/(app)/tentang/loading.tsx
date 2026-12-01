@@ -8,16 +8,12 @@ export default function TentangLoading() {
         <Skeleton className="h-4 w-80" />
       </div>
 
-      <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 space-y-4">
-        <Skeleton className="h-16 w-44" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-5/6" />
-      </div>
+      <Skeleton className="h-48 w-full rounded-2xl" />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Skeleton className="h-40 rounded-2xl" />
-        <Skeleton className="h-40 rounded-2xl" />
-        <Skeleton className="h-40 rounded-2xl" />
+        <Skeleton className="h-44 rounded-2xl" />
+        <Skeleton className="h-44 rounded-2xl" />
+        <Skeleton className="h-44 rounded-2xl" />
       </div>
     </div>
   );

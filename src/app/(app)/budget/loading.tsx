@@ -15,11 +15,15 @@ export default function BudgetLoading() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
-        <Skeleton className="h-5 w-48" />
-        <Skeleton className="h-3.5 w-64" />
-        {Array.from({ length: 7 }).map((_, i) => (
-          <Skeleton key={i} className="h-20 w-full rounded-xl" />
+      <div className="space-y-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <Skeleton key={i} className="h-16 w-full rounded-2xl" />
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className="h-14 w-full rounded-xl" />
         ))}
       </div>
     </div>
