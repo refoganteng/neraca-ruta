@@ -41,6 +41,8 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/favicon") ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/sw.js" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
     pathname.endsWith(".html");
 
   if (!user && !isPublic) {

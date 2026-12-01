@@ -108,6 +108,7 @@ export default function LoginPage() {
         <div className="p-7 sm:p-10 lg:p-12 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10 items-center">
           {/* Left: Hero Logo & Concise Explanation */}
           <section className="md:col-span-7 flex flex-col items-center md:items-start text-center md:text-left space-y-4">
+            <h1 className="sr-only">NERUTA - Neraca Rumah Tangga</h1>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo-hero-login.webp"
