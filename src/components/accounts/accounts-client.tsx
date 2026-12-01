@@ -277,7 +277,7 @@ export function AccountsClient({
                         className="h-4 w-4 text-[var(--accent-text)] shrink-0"
                         aria-hidden="true"
                       />
-                      <span className="font-medium text-sm text-[var(--text-primary)] truncate">
+                      <span className="font-medium text-sm text-[var(--text-primary)] truncate privacy-blur">
                         {acc.name}
                       </span>
                       <Badge

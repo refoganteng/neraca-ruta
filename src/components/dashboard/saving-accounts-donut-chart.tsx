@@ -121,7 +121,7 @@ export function SavingAccountsDonutChart({
                   className="h-2.5 w-2.5 rounded-xs shrink-0"
                   style={{ backgroundColor: item.color }}
                 />
-                <span className="text-[var(--text-secondary)] truncate">
+                <span className="text-[var(--text-secondary)] truncate privacy-blur">
                   {item.name}
                 </span>
               </span>

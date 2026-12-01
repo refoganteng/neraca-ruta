@@ -770,7 +770,7 @@ export function DashboardClient({
                                       )}
                                       <span
                                         className={cn(
-                                          "truncate",
+                                          "truncate privacy-blur",
                                           isDone
                                             ? "font-medium text-[var(--text-primary)]"
                                             : "text-[var(--text-secondary)]"
@@ -860,7 +860,7 @@ export function DashboardClient({
                                 className="h-2.5 w-2.5 rounded-xs shrink-0"
                                 style={{ backgroundColor: accColorMap.get(accId) }}
                               />
-                              <span>{accName}</span>
+                              <span className="privacy-blur">{accName}</span>
                             </span>
                           ))}
                         </div>
@@ -893,7 +893,7 @@ export function DashboardClient({
                               <div key={g.id} className="space-y-1.5">
                                 <div className="flex items-center justify-between gap-2 text-xs">
                                   <span className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5 truncate">
-                                    {g.name}
+                                    <span className="truncate privacy-blur">{g.name}</span>
                                     {g.is_saved_this_month ? (
                                       <CheckCircle2
                                         className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"

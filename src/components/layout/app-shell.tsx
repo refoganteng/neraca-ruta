@@ -344,7 +344,7 @@ function AppShellInner({
                     key={acc.id}
                     className="flex items-center justify-between gap-2 text-[11px]"
                   >
-                    <span className="text-[var(--text-secondary)] truncate">
+                    <span className="text-[var(--text-secondary)] truncate privacy-blur">
                       {acc.name}
                     </span>
                     <span className="font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
@@ -792,7 +792,7 @@ function AppShellInner({
                         key={acc.id}
                         className="flex items-center justify-between gap-2 text-[11px]"
                       >
-                        <span className="text-[var(--text-secondary)] truncate">
+                        <span className="text-[var(--text-secondary)] truncate privacy-blur">
                           {acc.name}
                         </span>
                         <span className="font-semibold tabular-nums text-[var(--text-primary)] shrink-0">

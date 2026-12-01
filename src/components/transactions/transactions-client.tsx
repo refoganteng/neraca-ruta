@@ -748,13 +748,13 @@ export function TransactionsClient({
                             </div>
                           </td>
                           <td className="py-3 px-4 text-xs text-[var(--text-secondary)]">
-                            <div>
+                            <div className="privacy-blur">
                               {r.source_account?.name && r.target_account?.name
                                 ? `${r.source_account.name} -> ${r.target_account.name}`
                                 : r.source_account?.name || r.target_account?.name || "-"}
                             </div>
                             {r.source_goal?.name || r.target_goal?.name ? (
-                              <div className="text-[11px] text-[var(--saving-text)]">
+                              <div className="text-[11px] text-[var(--saving-text)] privacy-blur">
                                 {r.source_goal?.name && r.target_goal?.name
                                   ? `${r.source_goal.name} -> ${r.target_goal.name}`
                                   : r.target_goal?.name || r.source_goal?.name}
@@ -853,7 +853,19 @@ export function TransactionsClient({
                       </div>
                       <div className="flex items-center justify-between pt-1">
                         <span className="text-[11px] text-[var(--text-secondary)]">
-                          {r.source_account?.name || r.target_account?.name || "-"}
+                          <span className="privacy-blur">
+                            {r.source_account?.name && r.target_account?.name
+                              ? `${r.source_account.name} -> ${r.target_account.name}`
+                              : r.source_account?.name || r.target_account?.name || "-"}
+                          </span>
+                          {r.source_goal?.name || r.target_goal?.name ? (
+                            <span className="text-[var(--saving-text)] privacy-blur">
+                              {" • "}
+                              {r.source_goal?.name && r.target_goal?.name
+                                ? `${r.source_goal.name} -> ${r.target_goal.name}`
+                                : r.target_goal?.name || r.source_goal?.name}
+                            </span>
+                          ) : null}
                           {r.category?.name ? ` • ${r.category.name}` : ""}
                         </span>
                         <div className="flex items-center gap-3">

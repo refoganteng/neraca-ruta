@@ -837,7 +837,7 @@ export function ScheduledClient({
                                     className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0"
                                     aria-hidden="true"
                                   />
-                                  <span className="truncate">
+                                  <span className="truncate privacy-blur">
                                     {srcAcc && tgtAcc
                                       ? `${srcAcc.name} -> ${tgtAcc.name}`
                                       : srcAcc?.name ?? tgtAcc?.name}
@@ -853,7 +853,7 @@ export function ScheduledClient({
                                     className="h-3.5 w-3.5 shrink-0"
                                     aria-hidden="true"
                                   />
-                                  <span className="truncate">
+                                  <span className="truncate privacy-blur">
                                     {srcGoal && tgtGoal
                                       ? `${srcGoal.name} -> ${tgtGoal.name}`
                                       : tgtGoal?.name ?? srcGoal?.name}

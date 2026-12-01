@@ -171,7 +171,7 @@ export function DecryptedText({
   }, [encrypted, value, passphrase, decryptField, fallback]);
 
   if (!encrypted) {
-    return <>{value || fallback}</>;
+    return <span className="privacy-blur">{value || fallback}</span>;
   }
-  return <>{plain}</>;
+  return <span className="privacy-blur">{plain}</span>;
 }

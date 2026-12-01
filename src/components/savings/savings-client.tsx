@@ -247,7 +247,7 @@ export function SavingsClient({
                           className="hover:bg-[var(--bg-subtle)]/35 transition-colors align-top"
                         >
                           <td className="py-3 px-4">
-                            <p className="font-semibold text-sm text-[var(--text-primary)]">
+                            <p className="font-semibold text-sm text-[var(--text-primary)] privacy-blur">
                               {g.name}
                             </p>
                             {locations.length > 0 ? (
@@ -354,7 +354,7 @@ export function SavingsClient({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-semibold text-sm text-[var(--text-primary)]">
+                            <span className="font-semibold text-sm text-[var(--text-primary)] privacy-blur">
                               {g.name}
                             </span>
                             {g.is_saved_this_month ? (

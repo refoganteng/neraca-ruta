@@ -54,11 +54,11 @@ export function PrivacyToggleButton() {
       type="button"
       onClick={toggle}
       aria-pressed={isHidden}
-      aria-label={isHidden ? "Tampilkan nominal" : "Sembunyikan nominal"}
+      aria-label={isHidden ? "Tampilkan data sensitif" : "Sembunyikan data sensitif"}
       title={
         isHidden
-          ? "Nominal disembunyikan. Klik untuk menampilkan."
-          : "Nominal tampil. Klik untuk menyembunyikan."
+          ? "Nominal, wadah, alokasi & deskripsi disembunyikan. Klik untuk menampilkan."
+          : "Data sensitif tampil. Klik untuk menyembunyikan."
       }
       className={cn(
         "inline-flex items-center justify-center rounded-xl border h-9 w-9 transition-colors shrink-0",
