@@ -741,7 +741,7 @@ export function TransactionsClient({
                                 {TX_TYPE_LABELS[r.type] ?? r.type}
                               </Badge>
                               {r.category?.name ? (
-                                <span className="text-xs text-[var(--text-secondary)]">
+                                <span className="text-xs text-[var(--text-secondary)] privacy-blur">
                                   {r.category.name}
                                 </span>
                               ) : null}
@@ -866,7 +866,11 @@ export function TransactionsClient({
                                 : r.target_goal?.name || r.source_goal?.name}
                             </span>
                           ) : null}
-                          {r.category?.name ? ` • ${r.category.name}` : ""}
+                          {r.category?.name ? (
+                            <span className="privacy-blur">
+                              {` • ${r.category.name}`}
+                            </span>
+                          ) : null}
                         </span>
                         <div className="flex items-center gap-3">
                           <button

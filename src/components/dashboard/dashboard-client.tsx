@@ -1037,7 +1037,7 @@ export function DashboardClient({
                                   <span className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums w-5 shrink-0">
                                     {idx + 1}.
                                   </span>
-                                  <span className="text-[var(--text-primary)] font-medium truncate">
+                                  <span className="text-[var(--text-primary)] font-medium truncate privacy-blur">
                                     {cat.name}
                                   </span>
                                 </span>

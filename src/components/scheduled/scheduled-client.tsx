@@ -825,7 +825,7 @@ export function ScheduledClient({
                                     className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0"
                                     aria-hidden="true"
                                   />
-                                  <span className="truncate">{cat.name}</span>
+                                  <span className="truncate privacy-blur">{cat.name}</span>
                                 </span>
                               ) : null}
                               {srcAcc || tgtAcc ? (

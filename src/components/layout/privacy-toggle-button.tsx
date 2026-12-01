@@ -57,7 +57,7 @@ export function PrivacyToggleButton() {
       aria-label={isHidden ? "Tampilkan data sensitif" : "Sembunyikan data sensitif"}
       title={
         isHidden
-          ? "Nominal, wadah, alokasi & deskripsi disembunyikan. Klik untuk menampilkan."
+          ? "Nominal, wadah, alokasi, kategori & deskripsi disembunyikan. Klik untuk menampilkan."
           : "Data sensitif tampil. Klik untuk menyembunyikan."
       }
       className={cn(

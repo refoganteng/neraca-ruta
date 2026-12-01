@@ -234,7 +234,7 @@ export function BudgetClient({
                 >
                   <div className="min-w-0 flex-1 grid grid-cols-1 md:grid-cols-12 gap-2 md:items-center">
                     <div className="md:col-span-4 flex items-center gap-2 min-w-0">
-                      <span className="font-medium text-xs sm:text-sm text-[var(--text-primary)] truncate">
+                      <span className="font-medium text-xs sm:text-sm text-[var(--text-primary)] truncate privacy-blur">
                         {cat.name}
                       </span>
                       {isOver ? (
@@ -326,7 +326,7 @@ export function BudgetClient({
               key={cat.id}
               className="rounded-xl border border-[var(--border-default)] px-3 py-2 flex items-center justify-between gap-2"
             >
-              <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+              <span className="text-xs font-medium text-[var(--text-primary)] truncate privacy-blur">
                 {cat.name}
               </span>
               <div className="flex items-center gap-1.5 shrink-0">
