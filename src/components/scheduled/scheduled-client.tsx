@@ -165,28 +165,26 @@ export function ScheduledClient({
     nextMoveMode: "transfer_fs" | "transfer_sv" | "reallocate" = moveMode
   ) => {
     if (nextTab === "expense") {
-      setSourceAccountId(freespaceAccounts[0]?.id ?? accounts[0]?.id ?? "");
-      setCategoryId(expenseCategories[0]?.id ?? "");
+      setSourceAccountId("");
+      setCategoryId("");
       setSourceGoalId(goals[0]?.id ?? "");
     } else if (nextTab === "income") {
       setTargetAccountId(freespaceAccounts[0]?.id ?? "");
-      setCategoryId(incomeCategories[0]?.id ?? "");
+      setCategoryId("");
     } else if (nextTab === "saving") {
-      setSourceAccountId(freespaceAccounts[0]?.id ?? "");
+      setSourceAccountId("");
       setTargetAccountId(savingAccounts[0]?.id ?? "");
       setTargetGoalId(goals[0]?.id ?? "");
     } else if (nextTab === "move") {
+      setSourceAccountId("");
       if (nextMoveMode === "transfer_fs") {
-        setSourceAccountId(freespaceAccounts[0]?.id ?? "");
         setTargetAccountId(
           freespaceAccounts[1]?.id ?? freespaceAccounts[0]?.id ?? ""
         );
       } else if (nextMoveMode === "transfer_sv") {
-        setSourceAccountId(savingAccounts[0]?.id ?? "");
         setTargetAccountId(savingAccounts[1]?.id ?? savingAccounts[0]?.id ?? "");
         setSourceGoalId(goals[0]?.id ?? "");
       } else {
-        setSourceAccountId(savingAccounts[0]?.id ?? "");
         setTargetAccountId(savingAccounts[0]?.id ?? "");
         setSourceGoalId(goals[0]?.id ?? "");
         setTargetGoalId(goals[1]?.id ?? goals[0]?.id ?? "");
@@ -201,9 +199,9 @@ export function ScheduledClient({
     setAmount("");
     setDescription("");
     setNotes("");
-    setSourceAccountId(freespaceAccounts[0]?.id ?? accounts[0]?.id ?? "");
+    setSourceAccountId("");
     setTargetAccountId(freespaceAccounts[0]?.id ?? "");
-    setCategoryId(expenseCategories[0]?.id ?? "");
+    setCategoryId("");
     setSourceGoalId(goals[0]?.id ?? "");
     setTargetGoalId(goals[0]?.id ?? "");
     setUsageStatus("habis_pakai");
@@ -334,8 +332,9 @@ export function ScheduledClient({
 
       if (tab === "expense") {
         if (!sourceAccountId) throw new Error("Pilih sumber dana terlebih dahulu.");
+        if (!categoryId) throw new Error("Pilih kategori pengeluaran terlebih dahulu.");
         srcAccId = sourceAccountId;
-        catId = categoryId || null;
+        catId = categoryId;
         if (isExpenseFromSaving) {
           if (!sourceGoalId) throw new Error("Pilih alokasi tabungan yang digunakan.");
           txType = "expense_from_saving";
@@ -346,9 +345,10 @@ export function ScheduledClient({
         }
       } else if (tab === "income") {
         if (!targetAccountId) throw new Error("Pilih wadah Freespace tujuan.");
+        if (!categoryId) throw new Error("Pilih kategori pendapatan terlebih dahulu.");
         txType = "income";
         tgtAccId = targetAccountId;
-        catId = categoryId || null;
+        catId = categoryId;
       } else if (tab === "saving") {
         if (!sourceAccountId || !targetAccountId || !targetGoalId) {
           throw new Error("Lengkapi wadah asal, wadah tabungan, dan alokasi.");

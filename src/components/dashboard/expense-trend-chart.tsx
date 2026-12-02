@@ -46,6 +46,23 @@ export function ExpenseTrendChart({
   const activeSeries = activeCategory ? activeCategory.series : trend.totalSeries;
   const activeLabel = activeCategory ? activeCategory.name : "Total Pengeluaran";
 
+  // Average of the previous 11 completed months (excluding the last/current in-progress month)
+  const { avg11, avgWindowCount, avgEndLabel } = React.useMemo(() => {
+    const windowVals =
+      activeSeries.length > 1 ? activeSeries.slice(0, -1) : activeSeries;
+    const sum = windowVals.reduce((acc, v) => acc + Number(v || 0), 0);
+    const avg = windowVals.length > 0 ? Math.round(sum / windowVals.length) : 0;
+    const endLbl =
+      trend.labels.length > 1
+        ? trend.labels[trend.labels.length - 2]
+        : trend.labels[0] ?? "";
+    return {
+      avg11: avg,
+      avgWindowCount: windowVals.length,
+      avgEndLabel: endLbl,
+    };
+  }, [activeSeries, trend.labels]);
+
   const chartData = React.useMemo(
     () => ({
       labels: trend.labels,
@@ -63,34 +80,67 @@ export function ExpenseTrendChart({
           pointHoverRadius: 6,
           pointBackgroundColor: isDark ? "#F08A55" : "#E07A47",
           tension: 0.32,
+          order: 1,
+        },
+        {
+          label: `Rata-rata ${avgWindowCount} bln`,
+          data: trend.labels.map(() => avg11),
+          borderColor: isDark ? "#94A3B8" : "#64748B",
+          backgroundColor: "transparent",
+          borderDash: [6, 4],
+          borderWidth: 1.75,
+          fill: false,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointBackgroundColor: isDark ? "#94A3B8" : "#64748B",
+          tension: 0,
+          order: 0,
         },
       ],
     }),
-    [trend.labels, activeLabel, activeSeries, isDark]
+    [trend.labels, activeLabel, activeSeries, avg11, avgWindowCount, isDark]
   );
 
-  const lastValueLabelPlugin = React.useMemo<Plugin<"line">>(
+  const valueLabelsPlugin = React.useMemo<Plugin<"line">>(
     () => ({
-      id: "lastValueLabelExpense",
+      id: "expenseTrendLabels",
       afterDatasetsDraw(chart) {
-        const meta = chart.getDatasetMeta(0);
-        if (!meta?.data?.length) return;
-        const lastIdx = meta.data.length - 1;
-        const pt = meta.data[lastIdx];
-        const rawVal = Number(chart.data.datasets[0].data[lastIdx] ?? 0);
-        const labelText = formatIDR(rawVal, true);
-
         const ctx = chart.ctx;
         ctx.save();
-        ctx.font = "600 11px var(--font-dm-sans), system-ui, sans-serif";
-        ctx.fillStyle = isDark ? "#FDBA74" : "#9A3412";
-        ctx.textAlign = "right";
-        ctx.textBaseline = "bottom";
-        ctx.fillText(labelText, pt.x + 6, pt.y - 10);
+
+        // 1. Last month actual value label (right side)
+        const meta = chart.getDatasetMeta(0);
+        if (meta?.data?.length) {
+          const lastIdx = meta.data.length - 1;
+          const pt = meta.data[lastIdx];
+          const rawVal = Number(chart.data.datasets[0].data[lastIdx] ?? 0);
+          const labelText = formatIDR(rawVal, true);
+
+          ctx.font = "600 11px var(--font-dm-sans), system-ui, sans-serif";
+          ctx.fillStyle = isDark ? "#FDBA74" : "#9A3412";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "bottom";
+          ctx.fillText(labelText, pt.x + 6, pt.y - 10);
+        }
+
+        // 2. 11-month average reference label (left side of dashed line)
+        const avgMeta = chart.getDatasetMeta(1);
+        if (avg11 > 0 && avgMeta?.data?.length) {
+          const firstPt = avgMeta.data[0];
+          const avgText = `Avg: ${formatIDR(avg11, true)}`;
+          const labelY = Math.max(chart.chartArea.top + 12, firstPt.y - 6);
+
+          ctx.font = "600 10.5px var(--font-dm-sans), system-ui, sans-serif";
+          ctx.fillStyle = isDark ? "#CBD5E1" : "#475569";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "bottom";
+          ctx.fillText(avgText, chart.chartArea.left + 4, labelY);
+        }
+
         ctx.restore();
       },
     }),
-    [isDark]
+    [isDark, avg11]
   );
 
   const options = React.useMemo<ChartOptions<"line">>(
@@ -150,13 +200,38 @@ export function ExpenseTrendChart({
   );
 
   return (
-    <div className="h-full min-h-[320px] w-full">
-      <Line
-        key={`${selectedCategoryId}-${theme}`}
-        data={chartData}
-        options={options}
-        plugins={[lastValueLabelPlugin]}
-      />
+    <div className="flex h-full flex-col gap-2.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="h-2.5 w-2.5 rounded-full bg-[var(--expense-fill)] shrink-0"
+          />
+          <span className="privacy-blur">{activeLabel}</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="w-4 border-t-2 border-dashed border-slate-500 dark:border-slate-400 shrink-0"
+          />
+          <span>
+            Rata-rata {avgWindowCount} bln
+            {avgEndLabel ? ` (s.d. ${avgEndLabel})` : ""}:{" "}
+            <strong className="font-semibold text-[var(--text-primary)] tabular-nums">
+              {formatIDR(avg11)}
+            </strong>
+          </span>
+        </span>
+      </div>
+
+      <div className="flex-1 min-h-[296px] w-full">
+        <Line
+          key={`${selectedCategoryId}-${avg11}-${theme}`}
+          data={chartData}
+          options={options}
+          plugins={[valueLabelsPlugin]}
+        />
+      </div>
     </div>
   );
 }

@@ -106,10 +106,8 @@ export function QuickEntryClient({
   const [amount, setAmount] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [goldGrams, setGoldGrams] = React.useState("");
-  const [categoryId, setCategoryId] = React.useState(expenseCategories[0]?.id ?? "");
-  const [sourceAccountId, setSourceAccountId] = React.useState(
-    freespaceAccounts[0]?.id ?? accounts[0]?.id ?? ""
-  );
+  const [categoryId, setCategoryId] = React.useState("");
+  const [sourceAccountId, setSourceAccountId] = React.useState("");
   const [targetAccountId, setTargetAccountId] = React.useState(
     freespaceAccounts[0]?.id ?? ""
   );
@@ -183,27 +181,25 @@ export function QuickEntryClient({
     nextMove: "transfer_fs" | "transfer_sv" | "withdraw_sv" = moveMode
   ) => {
     if (nextTab === "expense") {
-      setSourceAccountId(freespaceAccounts[0]?.id ?? accounts[0]?.id ?? "");
-      setCategoryId(expenseCategories[0]?.id ?? "");
+      setSourceAccountId("");
+      setCategoryId("");
       setSourceGoalId(goals[0]?.id ?? "");
     } else if (nextTab === "income") {
       setTargetAccountId(freespaceAccounts[0]?.id ?? "");
-      setCategoryId(incomeCategories[0]?.id ?? "");
+      setCategoryId("");
     } else if (nextTab === "saving") {
-      setSourceAccountId(freespaceAccounts[0]?.id ?? "");
+      setSourceAccountId("");
       setTargetAccountId(savingAccounts[0]?.id ?? "");
       setTargetGoalId(goals[0]?.id ?? "");
     } else if (nextTab === "move") {
+      setSourceAccountId("");
       if (nextMove === "transfer_fs") {
-        setSourceAccountId(freespaceAccounts[0]?.id ?? "");
         setTargetAccountId(freespaceAccounts[1]?.id ?? freespaceAccounts[0]?.id ?? "");
       } else if (nextMove === "transfer_sv") {
-        setSourceAccountId(savingAccounts[0]?.id ?? "");
         setTargetAccountId(savingAccounts[1]?.id ?? savingAccounts[0]?.id ?? "");
         setSourceGoalId(goals[0]?.id ?? "");
         setTargetGoalId(goals[0]?.id ?? "");
       } else {
-        setSourceAccountId(savingAccounts[0]?.id ?? "");
         setSourceGoalId(goals[0]?.id ?? "");
         setTargetAccountId(freespaceAccounts[0]?.id ?? "");
       }
@@ -263,11 +259,14 @@ export function QuickEntryClient({
       };
 
       if (tab === "expense") {
+        if (!sourceAccountId) throw new Error("Pilih sumber dana terlebih dahulu.");
+        if (!categoryId) throw new Error("Pilih kategori pengeluaran terlebih dahulu.");
         if (isExpenseFromSaving) {
+          if (!sourceGoalId) throw new Error("Pilih alokasi tabungan yang digunakan.");
           payload = {
             ...payload,
             type: "expense_from_saving",
-            category_id: categoryId || null,
+            category_id: categoryId,
             source_account_id: sourceAccountId,
             source_goal_id: sourceGoalId,
             saving_usage_status: usageStatus,
@@ -276,18 +275,23 @@ export function QuickEntryClient({
           payload = {
             ...payload,
             type: "expense",
-            category_id: categoryId || null,
+            category_id: categoryId,
             source_account_id: sourceAccountId,
           };
         }
       } else if (tab === "income") {
+        if (!targetAccountId) throw new Error("Pilih wadah Freespace tujuan.");
+        if (!categoryId) throw new Error("Pilih kategori pendapatan terlebih dahulu.");
         payload = {
           ...payload,
           type: "income",
-          category_id: categoryId || null,
+          category_id: categoryId,
           target_account_id: targetAccountId,
         };
       } else if (tab === "saving") {
+        if (!sourceAccountId || !targetAccountId || !targetGoalId) {
+          throw new Error("Lengkapi sumber dana, wadah tabungan, dan alokasi.");
+        }
         payload = {
           ...payload,
           type: "saving_deposit",
@@ -368,6 +372,8 @@ export function QuickEntryClient({
       setAmount("");
       setDescription("");
       setGoldGrams("");
+      setSourceAccountId("");
+      setCategoryId("");
       setSuccessMsg(`Tersimpan: ${description.trim()} (${formatIDR(numericAmount)})`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan transaksi.");

@@ -173,16 +173,12 @@ function QuickAddModalInner({
   );
   const [notes, setNotes] = React.useState(() => parsedNotes.cleanNotes);
   const [goldGrams, setGoldGrams] = React.useState(() => parsedNotes.grams);
-  const [categoryId, setCategoryId] = React.useState(() => {
-    if (initialTransaction?.category_id) return initialTransaction.category_id;
-    return derivedInitialTab === "income"
-      ? incomeCategories[0]?.id ?? ""
-      : expenseCategories[0]?.id ?? "";
-  });
-  const [sourceAccountId, setSourceAccountId] = React.useState(() => {
-    if (initialTransaction?.source_account_id) return initialTransaction.source_account_id;
-    return freespaceAccounts[0]?.id ?? accounts[0]?.id ?? "";
-  });
+  const [categoryId, setCategoryId] = React.useState(
+    () => initialTransaction?.category_id ?? ""
+  );
+  const [sourceAccountId, setSourceAccountId] = React.useState(
+    () => initialTransaction?.source_account_id ?? ""
+  );
   const [targetAccountId, setTargetAccountId] = React.useState(() => {
     if (initialTransaction?.target_account_id) return initialTransaction.target_account_id;
     return derivedInitialTab === "saving"
@@ -331,27 +327,25 @@ function QuickAddModalInner({
     nextMoveMode: "transfer_fs" | "transfer_sv" | "withdraw_sv" = moveMode
   ) => {
     if (nextTab === "expense") {
-      setSourceAccountId(freespaceAccounts[0]?.id ?? accounts[0]?.id ?? "");
-      setCategoryId(expenseCategories[0]?.id ?? "");
+      setSourceAccountId("");
+      setCategoryId("");
       setSourceGoalId(goals[0]?.id ?? "");
     } else if (nextTab === "income") {
       setTargetAccountId(freespaceAccounts[0]?.id ?? "");
-      setCategoryId(incomeCategories[0]?.id ?? "");
+      setCategoryId("");
     } else if (nextTab === "saving") {
-      setSourceAccountId(freespaceAccounts[0]?.id ?? "");
+      setSourceAccountId("");
       setTargetAccountId(savingAccounts[0]?.id ?? "");
       setTargetGoalId(goals[0]?.id ?? "");
     } else if (nextTab === "move") {
+      setSourceAccountId("");
       if (nextMoveMode === "transfer_fs") {
-        setSourceAccountId(freespaceAccounts[0]?.id ?? "");
         setTargetAccountId(freespaceAccounts[1]?.id ?? freespaceAccounts[0]?.id ?? "");
       } else if (nextMoveMode === "transfer_sv") {
-        setSourceAccountId(savingAccounts[0]?.id ?? "");
         setTargetAccountId(savingAccounts[1]?.id ?? savingAccounts[0]?.id ?? "");
         setSourceGoalId(goals[0]?.id ?? "");
         setTargetGoalId(goals[0]?.id ?? "");
       } else {
-        setSourceAccountId(savingAccounts[0]?.id ?? "");
         setSourceGoalId(goals[0]?.id ?? "");
         setTargetAccountId(freespaceAccounts[0]?.id ?? "");
       }
@@ -461,12 +455,13 @@ function QuickAddModalInner({
         };
       } else if (tab === "expense") {
         if (!sourceAccountId) throw new Error("Pilih sumber dana terlebih dahulu.");
+        if (!categoryId) throw new Error("Pilih kategori pengeluaran terlebih dahulu.");
         if (isExpenseFromSaving) {
           if (!sourceGoalId) throw new Error("Pilih alokasi tabungan yang digunakan.");
           payload = {
             ...payload,
             type: "expense_from_saving",
-            category_id: categoryId || null,
+            category_id: categoryId,
             source_account_id: sourceAccountId,
             source_goal_id: sourceGoalId,
             saving_usage_status: usageStatus,
@@ -475,16 +470,17 @@ function QuickAddModalInner({
           payload = {
             ...payload,
             type: "expense",
-            category_id: categoryId || null,
+            category_id: categoryId,
             source_account_id: sourceAccountId,
           };
         }
       } else if (tab === "income") {
         if (!targetAccountId) throw new Error("Pilih wadah Freespace tujuan.");
+        if (!categoryId) throw new Error("Pilih kategori pendapatan terlebih dahulu.");
         payload = {
           ...payload,
           type: "income",
-          category_id: categoryId || null,
+          category_id: categoryId,
           target_account_id: targetAccountId,
         };
       } else if (tab === "saving") {

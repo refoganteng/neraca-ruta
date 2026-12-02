@@ -55,8 +55,8 @@ const SERIES_META: SeriesMeta[] = [
     label: "Pendapatan",
     barLight: "#7CB518",
     barDark: "#84CC16",
-    comboBarLight: "rgba(124, 181, 24, 0.42)",
-    comboBarDark: "rgba(132, 204, 22, 0.36)",
+    comboBarLight: "rgba(124, 181, 24, 0.38)",
+    comboBarDark: "rgba(132, 204, 22, 0.34)",
     comboLineLight: "#3F6212",
     comboLineDark: "#BEF264",
     swatchClass: "bg-[var(--accent-fill)]",
@@ -67,8 +67,8 @@ const SERIES_META: SeriesMeta[] = [
     label: "Tabungan",
     barLight: "#EAB308",
     barDark: "#FACC15",
-    comboBarLight: "rgba(234, 179, 8, 0.42)",
-    comboBarDark: "rgba(250, 204, 21, 0.36)",
+    comboBarLight: "rgba(234, 179, 8, 0.38)",
+    comboBarDark: "rgba(250, 204, 21, 0.34)",
     comboLineLight: "#A16207",
     comboLineDark: "#FDE047",
     swatchClass: "bg-[var(--saving-fill)]",
@@ -79,8 +79,8 @@ const SERIES_META: SeriesMeta[] = [
     label: "Pengeluaran",
     barLight: "#E07A47",
     barDark: "#F08A55",
-    comboBarLight: "rgba(224, 122, 71, 0.42)",
-    comboBarDark: "rgba(240, 138, 85, 0.36)",
+    comboBarLight: "rgba(224, 122, 71, 0.38)",
+    comboBarDark: "rgba(240, 138, 85, 0.34)",
     comboLineLight: "#9A3412",
     comboLineDark: "#FDBA74",
     swatchClass: "bg-[var(--expense-fill)]",
@@ -116,7 +116,9 @@ export function CashflowChart({ series }: CashflowChartProps) {
     });
   };
 
-  const isSingleCombo = selected.length === 1;
+  // Combo chart (Bar + Trend Line + value labels) when 1 or 2 legends are active;
+  // default 3 active stays a clean grouped Bar chart.
+  const isCombo = selected.length === 1 || selected.length === 2;
   const activeMetaList = React.useMemo(
     () => SERIES_META.filter((m) => selected.includes(m.key)),
     [selected]
@@ -125,36 +127,35 @@ export function CashflowChart({ series }: CashflowChartProps) {
   const data = React.useMemo<ChartData<"bar" | "line">>(() => {
     const labels = series.map((s) => s.label);
 
-    if (isSingleCombo && activeMetaList[0]) {
-      const m = activeMetaList[0];
-      const vals = series.map(m.getValue);
+    if (isCombo && activeMetaList.length > 0) {
+      const lineDatasets = activeMetaList.map((m) => ({
+        type: "line" as const,
+        label: `Tren ${m.label}`,
+        data: series.map(m.getValue),
+        borderColor: isDark ? m.comboLineDark : m.comboLineLight,
+        backgroundColor: isDark ? m.comboLineDark : m.comboLineLight,
+        borderWidth: 2.25,
+        pointRadius: 3.5,
+        pointHoverRadius: 5.5,
+        tension: 0.3,
+        order: 0,
+      }));
+
+      const barDatasets = activeMetaList.map((m) => ({
+        type: "bar" as const,
+        label: m.label,
+        data: series.map(m.getValue),
+        backgroundColor: isDark ? m.comboBarDark : m.comboBarLight,
+        borderColor: isDark ? m.barDark : m.barLight,
+        borderWidth: 1,
+        borderRadius: 6,
+        maxBarThickness: selected.length === 1 ? 36 : 26,
+        order: 1,
+      }));
+
       return {
         labels,
-        datasets: [
-          {
-            type: "line" as const,
-            label: `Tren ${m.label}`,
-            data: vals,
-            borderColor: isDark ? m.comboLineDark : m.comboLineLight,
-            backgroundColor: isDark ? m.comboLineDark : m.comboLineLight,
-            borderWidth: 2.25,
-            pointRadius: 3.5,
-            pointHoverRadius: 5.5,
-            tension: 0.3,
-            order: 0,
-          },
-          {
-            type: "bar" as const,
-            label: m.label,
-            data: vals,
-            backgroundColor: isDark ? m.comboBarDark : m.comboBarLight,
-            borderColor: isDark ? m.barDark : m.barLight,
-            borderWidth: 1,
-            borderRadius: 6,
-            maxBarThickness: 36,
-            order: 1,
-          },
-        ],
+        datasets: [...lineDatasets, ...barDatasets],
       };
     }
 
@@ -166,37 +167,107 @@ export function CashflowChart({ series }: CashflowChartProps) {
         data: series.map(m.getValue),
         backgroundColor: isDark ? m.barDark : m.barLight,
         borderRadius: 6,
-        maxBarThickness: selected.length === 2 ? 28 : 24,
+        maxBarThickness: 24,
       })),
     };
-  }, [series, isDark, isSingleCombo, activeMetaList, selected.length]);
+  }, [series, isDark, isCombo, activeMetaList, selected.length]);
 
   const valueLabelsPlugin = React.useMemo<Plugin<"bar" | "line">>(
     () => ({
-      id: "cashflowSingleComboLabels",
+      id: "cashflowComboLabels",
       afterDatasetsDraw(chart) {
-        if (!isSingleCombo) return;
-        const meta = chart.getDatasetMeta(0); // line dataset
-        if (!meta?.data?.length) return;
-        const rawData = chart.data.datasets[0]?.data ?? [];
+        if (!isCombo || activeMetaList.length === 0) return;
 
         const ctx = chart.ctx;
         ctx.save();
-        ctx.font = "600 10.5px var(--font-dm-sans), system-ui, sans-serif";
-        ctx.fillStyle = isDark ? "#F2F5F0" : "#1F1B16";
+        ctx.font = "600 10px var(--font-dm-sans), system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.textBaseline = "bottom";
 
-        meta.data.forEach((pt, idx) => {
-          const val = Number(rawData[idx] ?? 0);
-          if (val <= 0) return;
-          const text = formatIDR(val, true);
-          ctx.fillText(text, pt.x, pt.y - 8);
-        });
+        if (activeMetaList.length === 1) {
+          const meta = chart.getDatasetMeta(0);
+          const rawData = chart.data.datasets[0]?.data ?? [];
+          if (meta?.data?.length) {
+            ctx.fillStyle = isDark ? "#F2F5F0" : "#1F1B16";
+            ctx.textBaseline = "bottom";
+            meta.data.forEach((pt, idx) => {
+              const val = Number(rawData[idx] ?? 0);
+              if (val <= 0) return;
+              ctx.fillText(formatIDR(val, true), pt.x, pt.y - 8);
+            });
+          }
+        } else if (activeMetaList.length === 2) {
+          const meta0 = chart.getDatasetMeta(0);
+          const meta1 = chart.getDatasetMeta(1);
+          const raw0 = chart.data.datasets[0]?.data ?? [];
+          const raw1 = chart.data.datasets[1]?.data ?? [];
+          const color0 = isDark
+            ? activeMetaList[0].comboLineDark
+            : activeMetaList[0].comboLineLight;
+          const color1 = isDark
+            ? activeMetaList[1].comboLineDark
+            : activeMetaList[1].comboLineLight;
+          const len = Math.min(meta0?.data?.length ?? 0, meta1?.data?.length ?? 0);
+
+          for (let idx = 0; idx < len; idx += 1) {
+            const pt0 = meta0.data[idx];
+            const pt1 = meta1.data[idx];
+            const val0 = Number(raw0[idx] ?? 0);
+            const val1 = Number(raw1[idx] ?? 0);
+
+            if (val0 > 0 && val1 > 0 && Math.abs(pt0.y - pt1.y) < 16) {
+              // Avoid overlap when both points are close vertically:
+              // put visually higher value above and lower value slightly below
+              const zeroHigher = pt0.y <= pt1.y;
+              const topY = Math.max(
+                chart.chartArea.top + 10,
+                Math.min(pt0.y, pt1.y) - 9
+              );
+              const lowerTopY = Math.min(
+                chart.chartArea.bottom - 12,
+                Math.max(pt0.y, pt1.y) + 7
+              );
+
+              ctx.fillStyle = color0;
+              ctx.textBaseline = zeroHigher ? "bottom" : "top";
+              ctx.fillText(
+                formatIDR(val0, true),
+                pt0.x,
+                zeroHigher ? topY : lowerTopY
+              );
+
+              ctx.fillStyle = color1;
+              ctx.textBaseline = zeroHigher ? "top" : "bottom";
+              ctx.fillText(
+                formatIDR(val1, true),
+                pt1.x,
+                zeroHigher ? lowerTopY : topY
+              );
+            } else {
+              ctx.textBaseline = "bottom";
+              if (val0 > 0) {
+                ctx.fillStyle = color0;
+                ctx.fillText(
+                  formatIDR(val0, true),
+                  pt0.x,
+                  Math.max(chart.chartArea.top + 10, pt0.y - 8)
+                );
+              }
+              if (val1 > 0) {
+                ctx.fillStyle = color1;
+                ctx.fillText(
+                  formatIDR(val1, true),
+                  pt1.x,
+                  Math.max(chart.chartArea.top + 10, pt1.y - 8)
+                );
+              }
+            }
+          }
+        }
+
         ctx.restore();
       },
     }),
-    [isSingleCombo, isDark]
+    [isCombo, activeMetaList, isDark]
   );
 
   const options = React.useMemo<ChartOptions<"bar" | "line">>(
@@ -205,8 +276,8 @@ export function CashflowChart({ series }: CashflowChartProps) {
       maintainAspectRatio: false,
       layout: {
         padding: {
-          top: isSingleCombo ? 24 : 4,
-          right: isSingleCombo ? 12 : 0,
+          top: isCombo ? 24 : 4,
+          right: isCombo ? 12 : 0,
         },
       },
       interaction: {
@@ -227,8 +298,8 @@ export function CashflowChart({ series }: CashflowChartProps) {
           cornerRadius: 12,
           displayColors: true,
           filter(item) {
-            // In single-series combo mode, show only the bar entry in tooltip (avoid duplicate line+bar)
-            if (isSingleCombo) return item.datasetIndex === 1;
+            // In combo mode (1 or 2 active), show only the bar datasets in tooltip (avoid duplicate line+bar)
+            if (isCombo) return item.datasetIndex >= activeMetaList.length;
             return true;
           },
           callbacks: {
@@ -264,7 +335,7 @@ export function CashflowChart({ series }: CashflowChartProps) {
         },
       },
     }),
-    [isDark, isSingleCombo]
+    [isDark, isCombo, activeMetaList.length]
   );
 
   const chartKey = `${selected.join("-")}-${isDark ? "dark" : "light"}`;
