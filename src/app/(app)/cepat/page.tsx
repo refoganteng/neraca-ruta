@@ -15,7 +15,7 @@ export default async function CepatPage() {
   const supabase = await createClient();
   const { year, month } = getJakartaDateParts();
 
-  const [{ data: sumData }, { data: cats }] = await Promise.all([
+  const [{ data: sumData }, { data: cats }, aiRes] = await Promise.all([
     supabase.rpc("get_dashboard_summary", {
       p_household_id: ctx.household.id,
       p_year: year,
@@ -28,9 +28,24 @@ export default async function CepatPage() {
       .eq("household_id", ctx.household.id)
       .eq("is_archived", false)
       .order("name", { ascending: true }),
+    supabase
+      .from("household_ai_settings")
+      .select("household_id")
+      .eq("household_id", ctx.household.id)
+      .maybeSingle(),
   ]);
 
   const summary = sumData as DashboardSummary | null;
+  const aiErrCode = (aiRes.error as { code?: string } | null)?.code ?? "";
+  const aiErrMsg = aiRes.error?.message ?? "";
+  const aiTableReady = !(
+    aiRes.error &&
+    (aiErrCode === "42P01" ||
+      aiErrCode === "PGRST205" ||
+      aiErrMsg.includes("does not exist") ||
+      aiErrMsg.includes("schema cache"))
+  );
+  const hasGeminiKey = Boolean(!aiRes.error && aiRes.data?.household_id);
 
   return (
     <QuickEntryClient
@@ -48,6 +63,8 @@ export default async function CepatPage() {
       }}
       year={year}
       month={month}
+      initialHasGeminiKey={hasGeminiKey}
+      aiTableReady={aiTableReady}
     />
   );
 }

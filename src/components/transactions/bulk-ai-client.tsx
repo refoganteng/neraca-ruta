@@ -101,6 +101,7 @@ interface BulkAiClientProps {
   categories: CategoryItem[];
   initialHasGeminiKey: boolean;
   aiTableReady: boolean;
+  embedded?: boolean;
 }
 
 function makeId(): string {
@@ -182,6 +183,7 @@ export function BulkAiClient({
   categories,
   initialHasGeminiKey,
   aiTableReady,
+  embedded = false,
 }: BulkAiClientProps) {
   const router = useRouter();
   const { encryptField } = useHouseholdCrypto();
@@ -978,37 +980,39 @@ export function BulkAiClient({
 
   return (
     <div className="space-y-5" onPaste={handlePaste}>
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <Link
-            href="/transaksi"
-            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-          >
-            <MdArrowBack className="h-3.5 w-3.5" aria-hidden="true" />
-            Kembali ke Transaksi
-          </Link>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              Catat Massal AI & Scan Struk
-            </h1>
-            <Badge variant={hasGeminiKey ? "income" : "saving"} className="gap-1">
-              <MdAutoAwesome className="h-3 w-3" aria-hidden="true" />
-              {hasGeminiKey ? "Gemini AI Siap" : "API Key Belum Diatur"}
-            </Badge>
+      {/* Page Header (hidden when embedded inside /cepat tab) */}
+      {!embedded ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <Link
+              href="/transaksi"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              <MdArrowBack className="h-3.5 w-3.5" aria-hidden="true" />
+              Kembali ke Transaksi
+            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                Catat Massal AI & Scan Struk
+              </h1>
+              <Badge variant={hasGeminiKey ? "income" : "saving"} className="gap-1">
+                <MdAutoAwesome className="h-3 w-3" aria-hidden="true" />
+                {hasGeminiKey ? "Gemini AI Siap" : "API Key Belum Diatur"}
+              </Badge>
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              Tempel catatan WhatsApp atau unggah foto struk belanja (otomatis dipecah per item). Kolom yang tidak tertulis dibiarkan kosong agar Anda pilih manual sebelum disimpan.
+            </p>
           </div>
-          <p className="text-xs text-[var(--text-muted)]">
-            Tempel catatan WhatsApp atau unggah foto struk belanja (otomatis dipecah per item). Kolom yang tidak tertulis dibiarkan kosong agar Anda pilih manual sebelum disimpan.
-          </p>
-        </div>
 
-        <Button asChild variant="outline" size="sm">
-          <Link href="/pengaturan">
-            <MdSettings className="h-4 w-4" aria-hidden="true" />
-            Atur API Key
-          </Link>
-        </Button>
-      </div>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/pengaturan">
+              <MdSettings className="h-4 w-4" aria-hidden="true" />
+              Atur API Key
+            </Link>
+          </Button>
+        </div>
+      ) : null}
 
       {/* Missing API Key Banner */}
       {!hasGeminiKey ? (

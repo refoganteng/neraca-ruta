@@ -1,11 +1,11 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  MdAutoAwesome,
   MdCheckCircle,
-  MdDashboard,
+  MdEdit,
   MdNorthEast,
   MdSavings,
   MdSouthWest,
@@ -15,6 +15,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { markLedgerMutated } from "@/lib/mutation-sync";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
+import { BulkAiClient } from "@/components/transactions/bulk-ai-client";
 import {
   FAMILY_ROLE_LABELS,
   formatIDR,
@@ -61,6 +62,8 @@ interface QuickEntryClientProps {
   };
   year: number;
   month: number;
+  initialHasGeminiKey?: boolean;
+  aiTableReady?: boolean;
 }
 
 export function QuickEntryClient({
@@ -73,7 +76,10 @@ export function QuickEntryClient({
   initialStats,
   year,
   month,
+  initialHasGeminiKey = false,
+  aiTableReady = true,
 }: QuickEntryClientProps) {
+  const [entryMode, setEntryMode] = React.useState<"manual" | "ai">("manual");
   const [stats, setStats] = React.useState(initialStats);
   const [prevInitialStats, setPrevInitialStats] = React.useState(initialStats);
   if (prevInitialStats !== initialStats) {
@@ -391,7 +397,7 @@ export function QuickEntryClient({
   ];
 
   return (
-    <div className="max-w-xl mx-auto space-y-4">
+    <div className="w-full space-y-4">
       {/* Compact Monthly Summary: Pendapatan, Pengeluaran, Tabungan */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -434,8 +440,42 @@ export function QuickEntryClient({
         </div>
       </div>
 
-      {/* Inline Quick Transaction Form */}
-      <Card>
+      {/* Full-Width Mode Tabs: Manual vs Catat AI */}
+      <Tabs
+        value={entryMode}
+        onValueChange={(v) => setEntryMode(v as "manual" | "ai")}
+        className="w-full"
+      >
+        <TabsList
+          aria-label="Mode pencatatan cepat"
+          className="grid w-full grid-cols-2 gap-1 h-11"
+        >
+          <TabsTrigger value="manual" className="text-xs sm:text-sm py-2">
+            <MdEdit className="h-4 w-4" aria-hidden="true" />
+            Manual
+          </TabsTrigger>
+          <TabsTrigger value="ai" className="text-xs sm:text-sm py-2">
+            <MdAutoAwesome className="h-4 w-4" aria-hidden="true" />
+            Catat AI
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {entryMode === "ai" ? (
+        <BulkAiClient
+          householdId={householdId}
+          currentMember={currentMember}
+          members={members}
+          accounts={accounts}
+          goals={goals}
+          categories={categories}
+          initialHasGeminiKey={initialHasGeminiKey}
+          aiTableReady={aiTableReady}
+          embedded
+        />
+      ) : (
+        /* Inline Quick Manual Transaction Form */
+        <Card>
         <CardContent className="p-4 sm:p-5 space-y-4">
           <Tabs
             value={tab}
@@ -1063,14 +1103,7 @@ export function QuickEntryClient({
           </form>
         </CardContent>
       </Card>
-
-      {/* Bottom CTA: Buka Dashboard Lengkap */}
-      <Link href="/" className="block">
-        <Button type="button" variant="outline" size="lg" className="w-full">
-          <MdDashboard className="h-4 w-4" aria-hidden="true" />
-          Buka Dashboard Lengkap
-        </Button>
-      </Link>
+      )}
     </div>
   );
 }
