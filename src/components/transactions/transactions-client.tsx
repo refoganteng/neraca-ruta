@@ -358,12 +358,12 @@ export function TransactionsClient({
         </div>
       </div>
 
-      {/* Category Tabs + Quick Date Range Chips */}
+      {/* Category Chips + Quick Date Range Chips */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div
-          role="tablist"
+          role="group"
           aria-label="Filter kategori transaksi"
-          className="inline-flex flex-wrap gap-1 rounded-xl bg-[var(--bg-subtle)] p-1"
+          className="flex flex-wrap items-center gap-1.5"
         >
           {tabs.map((t) => {
             const active = activeTab === t.id;
@@ -371,8 +371,7 @@ export function TransactionsClient({
               <button
                 key={t.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                aria-pressed={active}
                 onClick={() => {
                   setActiveTab(t.id);
                   setCategoryFilter("all");
@@ -380,10 +379,10 @@ export function TransactionsClient({
                   setPage(1);
                 }}
                 className={cn(
-                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                  "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
                   active
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    ? "border-[var(--accent-solid)] bg-[var(--accent-tint)] text-[var(--accent-text)]"
+                    : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                 )}
               >
                 {t.label}

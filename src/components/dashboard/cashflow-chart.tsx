@@ -7,10 +7,7 @@ import {
   CategoryScale,
   LinearScale,
   BarController,
-  LineController,
   BarElement,
-  LineElement,
-  PointElement,
   Tooltip,
   Legend,
   type ChartData,
@@ -26,10 +23,7 @@ ChartJS.register(
   CategoryScale,
   LinearScale,
   BarController,
-  LineController,
   BarElement,
-  LineElement,
-  PointElement,
   Tooltip,
   Legend
 );
@@ -55,8 +49,8 @@ const SERIES_META: SeriesMeta[] = [
     label: "Pendapatan",
     barLight: "#7CB518",
     barDark: "#84CC16",
-    comboBarLight: "rgba(124, 181, 24, 0.38)",
-    comboBarDark: "rgba(132, 204, 22, 0.34)",
+    comboBarLight: "rgba(124, 181, 24, 0.36)",
+    comboBarDark: "rgba(132, 204, 22, 0.32)",
     comboLineLight: "#3F6212",
     comboLineDark: "#BEF264",
     swatchClass: "bg-[var(--accent-fill)]",
@@ -67,8 +61,8 @@ const SERIES_META: SeriesMeta[] = [
     label: "Tabungan",
     barLight: "#EAB308",
     barDark: "#FACC15",
-    comboBarLight: "rgba(234, 179, 8, 0.38)",
-    comboBarDark: "rgba(250, 204, 21, 0.34)",
+    comboBarLight: "rgba(234, 179, 8, 0.36)",
+    comboBarDark: "rgba(250, 204, 21, 0.32)",
     comboLineLight: "#A16207",
     comboLineDark: "#FDE047",
     swatchClass: "bg-[var(--saving-fill)]",
@@ -79,14 +73,68 @@ const SERIES_META: SeriesMeta[] = [
     label: "Pengeluaran",
     barLight: "#E07A47",
     barDark: "#F08A55",
-    comboBarLight: "rgba(224, 122, 71, 0.38)",
-    comboBarDark: "rgba(240, 138, 85, 0.34)",
+    comboBarLight: "rgba(224, 122, 71, 0.36)",
+    comboBarDark: "rgba(240, 138, 85, 0.32)",
     comboLineLight: "#9A3412",
     comboLineDark: "#FDBA74",
     swatchClass: "bg-[var(--expense-fill)]",
     getValue: (s) => s.expense,
   },
 ];
+
+interface PointXY {
+  x: number;
+  y: number;
+}
+
+/**
+ * Draw a smooth monotone cubic Hermite spline passing through every bar center (x, y)
+ * without overshooting below 0 or above local peaks.
+ */
+function drawMonotoneCurve(ctx: CanvasRenderingContext2D, pts: PointXY[]) {
+  const n = pts.length;
+  if (n === 0) return;
+
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  if (n === 1) return;
+  if (n === 2) {
+    ctx.lineTo(pts[1].x, pts[1].y);
+    ctx.stroke();
+    return;
+  }
+
+  const dx: number[] = new Array(n - 1);
+  const slopes: number[] = new Array(n - 1);
+  for (let i = 0; i < n - 1; i += 1) {
+    dx[i] = pts[i + 1].x - pts[i].x;
+    slopes[i] = dx[i] !== 0 ? (pts[i + 1].y - pts[i].y) / dx[i] : 0;
+  }
+
+  const tangents: number[] = new Array(n);
+  tangents[0] = slopes[0];
+  tangents[n - 1] = slopes[n - 2];
+
+  for (let i = 1; i < n - 1; i += 1) {
+    const m0 = slopes[i - 1];
+    const m1 = slopes[i];
+    if (m0 * m1 <= 0) {
+      tangents[i] = 0;
+    } else {
+      tangents[i] = (2 * m0 * m1) / (m0 + m1);
+    }
+  }
+
+  for (let i = 0; i < n - 1; i += 1) {
+    const segDx = dx[i];
+    const cp1x = pts[i].x + segDx / 3;
+    const cp1y = pts[i].y + (tangents[i] * segDx) / 3;
+    const cp2x = pts[i + 1].x - segDx / 3;
+    const cp2y = pts[i + 1].y - (tangents[i + 1] * segDx) / 3;
+    ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, pts[i + 1].x, pts[i + 1].y);
+  }
+  ctx.stroke();
+}
 
 interface CashflowChartProps {
   series: MonthlySeriesPoint[];
@@ -116,7 +164,7 @@ export function CashflowChart({ series }: CashflowChartProps) {
     });
   };
 
-  // Combo chart (Bar + Trend Line + value labels) when 1 or 2 legends are active;
+  // Combo chart (Bar + bar-aligned Trend Line + value labels) when 1 or 2 legends are active;
   // default 3 active stays a clean grouped Bar chart.
   const isCombo = selected.length === 1 || selected.length === 2;
   const activeMetaList = React.useMemo(
@@ -124,40 +172,8 @@ export function CashflowChart({ series }: CashflowChartProps) {
     [selected]
   );
 
-  const data = React.useMemo<ChartData<"bar" | "line">>(() => {
+  const data = React.useMemo<ChartData<"bar">>(() => {
     const labels = series.map((s) => s.label);
-
-    if (isCombo && activeMetaList.length > 0) {
-      const lineDatasets = activeMetaList.map((m) => ({
-        type: "line" as const,
-        label: `Tren ${m.label}`,
-        data: series.map(m.getValue),
-        borderColor: isDark ? m.comboLineDark : m.comboLineLight,
-        backgroundColor: isDark ? m.comboLineDark : m.comboLineLight,
-        borderWidth: 2.25,
-        pointRadius: 3.5,
-        pointHoverRadius: 5.5,
-        tension: 0.3,
-        order: 0,
-      }));
-
-      const barDatasets = activeMetaList.map((m) => ({
-        type: "bar" as const,
-        label: m.label,
-        data: series.map(m.getValue),
-        backgroundColor: isDark ? m.comboBarDark : m.comboBarLight,
-        borderColor: isDark ? m.barDark : m.barLight,
-        borderWidth: 1,
-        borderRadius: 6,
-        maxBarThickness: selected.length === 1 ? 36 : 26,
-        order: 1,
-      }));
-
-      return {
-        labels,
-        datasets: [...lineDatasets, ...barDatasets],
-      };
-    }
 
     return {
       labels,
@@ -165,99 +181,148 @@ export function CashflowChart({ series }: CashflowChartProps) {
         type: "bar" as const,
         label: m.label,
         data: series.map(m.getValue),
-        backgroundColor: isDark ? m.barDark : m.barLight,
+        backgroundColor: isCombo
+          ? isDark
+            ? m.comboBarDark
+            : m.comboBarLight
+          : isDark
+            ? m.barDark
+            : m.barLight,
+        borderColor: isCombo
+          ? isDark
+            ? m.barDark
+            : m.barLight
+          : undefined,
+        borderWidth: isCombo ? 1 : 0,
         borderRadius: 6,
-        maxBarThickness: 24,
+        maxBarThickness:
+          selected.length === 1 ? 38 : selected.length === 2 ? 28 : 24,
       })),
     };
   }, [series, isDark, isCombo, activeMetaList, selected.length]);
 
-  const valueLabelsPlugin = React.useMemo<Plugin<"bar" | "line">>(
+  const barAlignedComboPlugin = React.useMemo<Plugin<"bar">>(
     () => ({
-      id: "cashflowComboLabels",
+      id: "cashflowBarAlignedCombo",
       afterDatasetsDraw(chart) {
         if (!isCombo || activeMetaList.length === 0) return;
 
         const ctx = chart.ctx;
+        const ringColor = isDark ? "#181C18" : "#FFFDF9";
+
+        const seriesPoints: {
+          meta: SeriesMeta;
+          color: string;
+          pts: { x: number; y: number; val: number }[];
+        }[] = [];
+
+        activeMetaList.forEach((seriesMeta, dsIdx) => {
+          const dsMeta = chart.getDatasetMeta(dsIdx);
+          const rawData = chart.data.datasets[dsIdx]?.data ?? [];
+          if (!dsMeta?.data?.length) return;
+
+          const color = isDark
+            ? seriesMeta.comboLineDark
+            : seriesMeta.comboLineLight;
+
+          const pts = dsMeta.data.map((el, idx) => ({
+            x: el.x,
+            y: el.y,
+            val: Number(rawData[idx] ?? 0),
+          }));
+          seriesPoints.push({ meta: seriesMeta, color, pts });
+        });
+
         ctx.save();
-        ctx.font = "600 10px var(--font-dm-sans), system-ui, sans-serif";
+
+        // 1. Draw smooth trend lines aligned exactly to each bar's center (bar.x, bar.y)
+        for (const sp of seriesPoints) {
+          ctx.strokeStyle = sp.color;
+          ctx.lineWidth = 2.25;
+          ctx.lineJoin = "round";
+          ctx.lineCap = "round";
+          drawMonotoneCurve(ctx, sp.pts);
+        }
+
+        // 2. Draw crisp dots dead-center on top of every bar
+        for (const sp of seriesPoints) {
+          for (const pt of sp.pts) {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+            ctx.fillStyle = sp.color;
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = ringColor;
+            ctx.stroke();
+          }
+        }
+
+        // 3. Draw value labels aligned to each bar center (with collision avoidance for narrow widths)
+        ctx.font = "600 10.5px var(--font-dm-sans), system-ui, sans-serif";
         ctx.textAlign = "center";
 
-        if (activeMetaList.length === 1) {
-          const meta = chart.getDatasetMeta(0);
-          const rawData = chart.data.datasets[0]?.data ?? [];
-          if (meta?.data?.length) {
-            ctx.fillStyle = isDark ? "#F2F5F0" : "#1F1B16";
-            ctx.textBaseline = "bottom";
-            meta.data.forEach((pt, idx) => {
-              const val = Number(rawData[idx] ?? 0);
-              if (val <= 0) return;
-              ctx.fillText(formatIDR(val, true), pt.x, pt.y - 8);
-            });
+        if (seriesPoints.length === 1) {
+          const sp = seriesPoints[0];
+          ctx.fillStyle = sp.color;
+          ctx.textBaseline = "bottom";
+          for (const pt of sp.pts) {
+            if (pt.val <= 0) continue;
+            ctx.fillText(
+              formatIDR(pt.val, true),
+              pt.x,
+              Math.max(13, pt.y - 9)
+            );
           }
-        } else if (activeMetaList.length === 2) {
-          const meta0 = chart.getDatasetMeta(0);
-          const meta1 = chart.getDatasetMeta(1);
-          const raw0 = chart.data.datasets[0]?.data ?? [];
-          const raw1 = chart.data.datasets[1]?.data ?? [];
-          const color0 = isDark
-            ? activeMetaList[0].comboLineDark
-            : activeMetaList[0].comboLineLight;
-          const color1 = isDark
-            ? activeMetaList[1].comboLineDark
-            : activeMetaList[1].comboLineLight;
-          const len = Math.min(meta0?.data?.length ?? 0, meta1?.data?.length ?? 0);
+        } else if (seriesPoints.length === 2) {
+          const sp0 = seriesPoints[0];
+          const sp1 = seriesPoints[1];
+          const len = Math.min(sp0.pts.length, sp1.pts.length);
 
           for (let idx = 0; idx < len; idx += 1) {
-            const pt0 = meta0.data[idx];
-            const pt1 = meta1.data[idx];
-            const val0 = Number(raw0[idx] ?? 0);
-            const val1 = Number(raw1[idx] ?? 0);
+            const p0 = sp0.pts[idx];
+            const p1 = sp1.pts[idx];
+            const horizontallyClose = Math.abs(p1.x - p0.x) < 54;
+            const verticallyClose = Math.abs(p0.y - p1.y) < 16;
 
-            if (val0 > 0 && val1 > 0 && Math.abs(pt0.y - pt1.y) < 16) {
-              // Avoid overlap when both points are close vertically:
-              // put visually higher value above and lower value slightly below
-              const zeroHigher = pt0.y <= pt1.y;
-              const topY = Math.max(
-                chart.chartArea.top + 10,
-                Math.min(pt0.y, pt1.y) - 9
-              );
+            if (p0.val > 0 && p1.val > 0 && horizontallyClose && verticallyClose) {
+              const zeroHigher = p0.y <= p1.y;
+              const upperY = Math.max(13, Math.min(p0.y, p1.y) - 10);
               const lowerTopY = Math.min(
                 chart.chartArea.bottom - 12,
-                Math.max(pt0.y, pt1.y) + 7
+                Math.max(p0.y, p1.y) + 8
               );
 
-              ctx.fillStyle = color0;
+              ctx.fillStyle = sp0.color;
               ctx.textBaseline = zeroHigher ? "bottom" : "top";
               ctx.fillText(
-                formatIDR(val0, true),
-                pt0.x,
-                zeroHigher ? topY : lowerTopY
+                formatIDR(p0.val, true),
+                p0.x,
+                zeroHigher ? upperY : lowerTopY
               );
 
-              ctx.fillStyle = color1;
+              ctx.fillStyle = sp1.color;
               ctx.textBaseline = zeroHigher ? "top" : "bottom";
               ctx.fillText(
-                formatIDR(val1, true),
-                pt1.x,
-                zeroHigher ? lowerTopY : topY
+                formatIDR(p1.val, true),
+                p1.x,
+                zeroHigher ? lowerTopY : upperY
               );
             } else {
               ctx.textBaseline = "bottom";
-              if (val0 > 0) {
-                ctx.fillStyle = color0;
+              if (p0.val > 0) {
+                ctx.fillStyle = sp0.color;
                 ctx.fillText(
-                  formatIDR(val0, true),
-                  pt0.x,
-                  Math.max(chart.chartArea.top + 10, pt0.y - 8)
+                  formatIDR(p0.val, true),
+                  p0.x,
+                  Math.max(13, p0.y - 9)
                 );
               }
-              if (val1 > 0) {
-                ctx.fillStyle = color1;
+              if (p1.val > 0) {
+                ctx.fillStyle = sp1.color;
                 ctx.fillText(
-                  formatIDR(val1, true),
-                  pt1.x,
-                  Math.max(chart.chartArea.top + 10, pt1.y - 8)
+                  formatIDR(p1.val, true),
+                  p1.x,
+                  Math.max(13, p1.y - 9)
                 );
               }
             }
@@ -270,14 +335,14 @@ export function CashflowChart({ series }: CashflowChartProps) {
     [isCombo, activeMetaList, isDark]
   );
 
-  const options = React.useMemo<ChartOptions<"bar" | "line">>(
+  const options = React.useMemo<ChartOptions<"bar">>(
     () => ({
       responsive: true,
       maintainAspectRatio: false,
       layout: {
         padding: {
           top: isCombo ? 24 : 4,
-          right: isCombo ? 12 : 0,
+          right: isCombo ? 14 : 0,
         },
       },
       interaction: {
@@ -297,11 +362,6 @@ export function CashflowChart({ series }: CashflowChartProps) {
           padding: 12,
           cornerRadius: 12,
           displayColors: true,
-          filter(item) {
-            // In combo mode (1 or 2 active), show only the bar datasets in tooltip (avoid duplicate line+bar)
-            if (isCombo) return item.datasetIndex >= activeMetaList.length;
-            return true;
-          },
           callbacks: {
             label(ctx) {
               const val = Number(ctx.parsed.y ?? 0);
@@ -321,6 +381,7 @@ export function CashflowChart({ series }: CashflowChartProps) {
         },
         y: {
           beginAtZero: true,
+          grace: isCombo ? "12%" : 0,
           border: { display: false },
           grid: {
             color: isDark ? "#232A23" : "#EFF1EC",
@@ -335,7 +396,7 @@ export function CashflowChart({ series }: CashflowChartProps) {
         },
       },
     }),
-    [isDark, isCombo, activeMetaList.length]
+    [isDark, isCombo]
   );
 
   const chartKey = `${selected.join("-")}-${isDark ? "dark" : "light"}`;
@@ -395,7 +456,7 @@ export function CashflowChart({ series }: CashflowChartProps) {
           type="bar"
           data={data}
           options={options}
-          plugins={[valueLabelsPlugin]}
+          plugins={[barAlignedComboPlugin]}
         />
       </div>
     </div>

@@ -7,6 +7,7 @@ import {
   EyeOff,
   KeyRound,
   LogOut,
+  Pencil,
   Shield,
   Trash2,
   UserPlus,
@@ -16,6 +17,7 @@ import { FAMILY_ROLE_LABELS } from "@/lib/utils";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
 import { InstallPwaButton } from "@/components/pwa/install-pwa-button";
 import { Badge, Input, Label } from "@/components/ui/primitives";
 import {
@@ -60,6 +62,13 @@ export function SettingsClient({
   const [inviteEmail, setInviteEmail] = React.useState("");
   const [inviteFamilyRole, setInviteFamilyRole] = React.useState<FamilyRole>("istri");
   const [inviteAccessRole, setInviteAccessRole] = React.useState<AccessRole>("member");
+
+  const [editingMember, setEditingMember] = React.useState<HouseholdMember | null>(null);
+  const [editName, setEditName] = React.useState("");
+  const [editEmail, setEditEmail] = React.useState("");
+  const [editFamilyRole, setEditFamilyRole] = React.useState<FamilyRole>("lainnya");
+  const [editAccessRole, setEditAccessRole] = React.useState<AccessRole>("member");
+  const [editError, setEditError] = React.useState<string | null>(null);
 
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
@@ -134,6 +143,67 @@ export function SettingsClient({
     reloadMembers();
   };
 
+  const openEditMember = (member: HouseholdMember) => {
+    if (!isAdmin) return;
+    setEditingMember(member);
+    setEditName(member.display_name);
+    setEditEmail(member.email);
+    setEditFamilyRole(member.family_role);
+    setEditAccessRole(member.access_role);
+    setEditError(null);
+  };
+
+  const handleSaveEditMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin || !editingMember) return;
+    const trimmedName = editName.trim();
+    const trimmedEmail = editEmail.trim().toLowerCase();
+    if (!trimmedName) {
+      setEditError("Nama panggilan wajib diisi.");
+      return;
+    }
+    if (editingMember.status === "invited" && !trimmedEmail) {
+      setEditError("Email Google wajib diisi.");
+      return;
+    }
+
+    setBusy(true);
+    setEditError(null);
+    setMessage(null);
+    setErrorMsg(null);
+
+    const isSelf = editingMember.id === currentMember?.id;
+    const payload: Record<string, string> = {
+      display_name: trimmedName,
+      family_role: editFamilyRole,
+      access_role: isSelf ? editingMember.access_role : editAccessRole,
+    };
+    if (editingMember.status === "invited") {
+      payload.email = trimmedEmail;
+    }
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("household_members")
+      .update(payload)
+      .eq("id", editingMember.id);
+
+    setBusy(false);
+    if (error) {
+      setEditError(
+        error.message.includes("duplicate")
+          ? "Email Google tersebut sudah terdaftar di rumah tangga ini."
+          : error.message
+      );
+      return;
+    }
+
+    setEditingMember(null);
+    setMessage(`Data anggota "${trimmedName}" berhasil diperbarui.`);
+    await reloadMembers();
+    router.refresh();
+  };
+
   const handleRevoke = async (member: HouseholdMember) => {
     if (!isAdmin || member.id === currentMember?.id) return;
     if (
@@ -148,7 +218,8 @@ export function SettingsClient({
       .from("household_members")
       .update({ status: "revoked" })
       .eq("id", member.id);
-    reloadMembers();
+    await reloadMembers();
+    router.refresh();
   };
 
   return (
@@ -239,17 +310,31 @@ export function SettingsClient({
                   <p className="text-xs text-[var(--text-muted)]">{m.email}</p>
                 </div>
 
-                {isAdmin && m.id !== currentMember?.id ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleRevoke(m)}
-                    className="text-[var(--danger-text)] hover:bg-[var(--danger-tint)] self-start sm:self-center"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Cabut Akses
-                  </Button>
+                {isAdmin ? (
+                  <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-center">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openEditMember(m)}
+                      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      Edit
+                    </Button>
+                    {m.id !== currentMember?.id ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRevoke(m)}
+                        className="text-[var(--danger-text)] hover:bg-[var(--danger-tint)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Cabut Akses
+                      </Button>
+                    ) : null}
+                  </div>
                 ) : null}
               </li>
             ))}
@@ -445,6 +530,128 @@ export function SettingsClient({
         </CardContent>
       </Card>
       </div>
+
+      {/* Edit Household Member Modal (Admin only) */}
+      <Modal
+        open={Boolean(editingMember)}
+        onClose={() => {
+          if (!busy) {
+            setEditingMember(null);
+            setEditError(null);
+          }
+        }}
+        centered
+        title="Edit Anggota Rumah Tangga"
+        description={
+          editingMember
+            ? `Perbarui profil atau hak akses untuk ${editingMember.display_name}.`
+            : undefined
+        }
+        className="sm:max-w-md"
+      >
+        {editingMember ? (
+          <form onSubmit={handleSaveEditMember} className="space-y-4">
+            {editError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3 text-xs text-[var(--danger-text)]"
+              >
+                {editError}
+              </div>
+            ) : null}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-member-name">Nama Panggilan</Label>
+              <Input
+                id="edit-member-name"
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Contoh: Arum"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-member-email">Email Google</Label>
+              <Input
+                id="edit-member-email"
+                type="email"
+                required
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                disabled={editingMember.status !== "invited"}
+              />
+              {editingMember.status !== "invited" ? (
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Email tidak dapat diubah karena sudah terhubung dengan akun Google aktif.
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Peran di Rumah Tangga</Label>
+              <ShadcnSelect
+                value={editFamilyRole}
+                onValueChange={(v) => setEditFamilyRole(v as FamilyRole)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="kepala_ruta">Kepala Ruta</SelectItem>
+                  <SelectItem value="suami">Suami</SelectItem>
+                  <SelectItem value="istri">Istri</SelectItem>
+                  <SelectItem value="anak">Anak</SelectItem>
+                  <SelectItem value="lainnya">Lainnya</SelectItem>
+                </SelectContent>
+              </ShadcnSelect>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Hak Akses</Label>
+              <ShadcnSelect
+                value={editAccessRole}
+                onValueChange={(v) => setEditAccessRole(v as AccessRole)}
+                disabled={editingMember.id === currentMember?.id}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="member">
+                    Anggota (Catat & Lihat Neraca)
+                  </SelectItem>
+                  <SelectItem value="admin">
+                    Admin (Bisa Kelola Anggota & Ruta)
+                  </SelectItem>
+                </SelectContent>
+              </ShadcnSelect>
+              {editingMember.id === currentMember?.id ? (
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Hak akses admin milik sendiri tidak dapat diturunkan.
+                </p>
+              ) : null}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setEditingMember(null);
+                  setEditError(null);
+                }}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Menyimpan..." : "Simpan Perubahan"}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </Modal>
     </div>
   );
 }
