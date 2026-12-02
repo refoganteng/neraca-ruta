@@ -44,6 +44,7 @@ import { BudgetBatteryIndicator } from "@/components/layout/budget-battery-indic
 import { CryptoProvider } from "@/components/crypto/crypto-provider";
 import { FamilyKeyPromptModal } from "@/components/crypto/family-key-prompt-modal";
 import { QuickAddModal } from "@/components/transactions/quick-add-modal";
+import { HouseholdLiveSync } from "@/components/layout/household-live-sync";
 import type {
   AccountWithBalance,
   CategoryItem,
@@ -852,6 +853,9 @@ function AppShellInner({
           </aside>
         </div>
       ) : null}
+
+      {/* Route/mutation data sync, cross-tab sync, and 7-day session keepalive */}
+      <HouseholdLiveSync />
 
       {/* Mobile Pull-to-Refresh gesture */}
       <PullToRefresh />

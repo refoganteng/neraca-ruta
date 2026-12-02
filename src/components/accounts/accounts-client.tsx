@@ -62,6 +62,20 @@ export function AccountsClient({
     if (data) setAccounts(data as AccountWithBalance[]);
   }, [householdId]);
 
+  const [prevInitialAccounts, setPrevInitialAccounts] =
+    React.useState(initialAccounts);
+  if (prevInitialAccounts !== initialAccounts) {
+    setPrevInitialAccounts(initialAccounts);
+    setAccounts(initialAccounts);
+  }
+
+  const prevSyncedAccountsRef = React.useRef(initialAccounts);
+  React.useEffect(() => {
+    if (prevSyncedAccountsRef.current === initialAccounts) return;
+    prevSyncedAccountsRef.current = initialAccounts;
+    markPageSynced("wadah");
+  }, [initialAccounts]);
+
   React.useEffect(() => {
     if (!needsLedgerSync("wadah")) return;
     markPageSynced("wadah");

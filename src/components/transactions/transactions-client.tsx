@@ -14,7 +14,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { markLedgerMutated } from "@/lib/mutation-sync";
+import {
+  markLedgerMutated,
+  subscribeLedgerMutations,
+} from "@/lib/mutation-sync";
 import {
   cn,
   formatDateID,
@@ -277,10 +280,18 @@ export function TransactionsClient({
     reloadTick,
   ]);
 
-  const triggerReload = () => {
+  const triggerReload = React.useCallback(() => {
     setLoading(true);
     setReloadTick((t) => t + 1);
-  };
+  }, []);
+
+  // Automatically reload transaction table when mutations occur from global + FAB,
+  // another tab, Realtime push from another device, or visibility resume.
+  React.useEffect(() => {
+    return subscribeLedgerMutations(() => {
+      setReloadTick((t) => t + 1);
+    });
+  }, []);
 
   const handleDelete = async (id: string, desc: string) => {
     if (
@@ -297,7 +308,6 @@ export function TransactionsClient({
       return;
     }
     markLedgerMutated();
-    triggerReload();
     router.refresh();
   };
 
@@ -972,7 +982,9 @@ export function TransactionsClient({
         accounts={accounts}
         goals={goals}
         categories={categories}
-        onSaved={triggerReload}
+        onSaved={() => {
+          // Reload is triggered automatically by subscribeLedgerMutations via markLedgerMutated()
+        }}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { SUPABASE_COOKIE_OPTIONS } from "@/lib/supabase/cookie-options";
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(
@@ -15,5 +16,17 @@ export function createClient() {
       "Supabase belum dikonfigurasi. Isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY di .env.local."
     );
   }
-  return createBrowserClient(url, key);
+  const isHttps =
+    typeof window !== "undefined" && window.location.protocol === "https:";
+  return createBrowserClient(url, key, {
+    cookieOptions: {
+      ...SUPABASE_COOKIE_OPTIONS,
+      secure: isHttps,
+    },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+    },
+  });
 }

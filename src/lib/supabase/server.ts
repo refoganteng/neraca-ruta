@@ -1,6 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import {
+  SUPABASE_COOKIE_OPTIONS,
+  withSessionCookieOptions,
+} from "@/lib/supabase/cookie-options";
 import type { Household, HouseholdMember } from "@/types/database";
 
 export function isSupabaseConfigured(): boolean {
@@ -20,6 +24,7 @@ export async function createClient() {
   }
   const cookieStore = await cookies();
   return createServerClient(url, key, {
+    cookieOptions: SUPABASE_COOKIE_OPTIONS,
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -27,7 +32,7 @@ export async function createClient() {
       setAll(cookiesToSet) {
         try {
           cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options)
+            cookieStore.set(name, value, withSessionCookieOptions(value, options))
           );
         } catch {
           // Server Component read-only cookie context

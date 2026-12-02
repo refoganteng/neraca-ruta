@@ -20,6 +20,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { markLedgerMutated } from "@/lib/mutation-sync";
 import {
   cn,
   FAMILY_ROLE_LABELS,
@@ -89,6 +90,12 @@ export function ScheduledClient({
   const { encryptField, decryptField } = useHouseholdCrypto();
   const [schedules, setSchedules] =
     React.useState<ScheduledTransactionItem[]>(initialSchedules);
+  const [prevInitialSchedules, setPrevInitialSchedules] =
+    React.useState(initialSchedules);
+  if (prevInitialSchedules !== initialSchedules) {
+    setPrevInitialSchedules(initialSchedules);
+    setSchedules(initialSchedules);
+  }
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<ScheduledTransactionItem | null>(
     null
@@ -421,6 +428,7 @@ export function ScheduledClient({
       if (error) throw new Error(error.message);
 
       setModalOpen(false);
+      markLedgerMutated();
       await reloadSchedules();
       router.refresh();
     } catch (err) {
@@ -443,6 +451,7 @@ export function ScheduledClient({
       setPageError(error.message);
       return;
     }
+    markLedgerMutated();
     await reloadSchedules();
     router.refresh();
   };
@@ -465,6 +474,7 @@ export function ScheduledClient({
       setPageError(error.message);
       return;
     }
+    markLedgerMutated();
     await reloadSchedules();
     router.refresh();
   };

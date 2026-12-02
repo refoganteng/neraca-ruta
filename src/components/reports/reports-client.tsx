@@ -11,6 +11,7 @@ import {
   PiggyBank,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { subscribeLedgerMutations } from "@/lib/mutation-sync";
 import {
   cn,
   formatDateID,
@@ -89,9 +90,16 @@ export function ReportsClient({
 
   const [rows, setRows] = React.useState<TransactionRow[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [reloadTick, setReloadTick] = React.useState(0);
   const [exportingPdf, setExportingPdf] = React.useState(false);
   const [exportingXlsx, setExportingXlsx] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    return subscribeLedgerMutations(() => {
+      setReloadTick((t) => t + 1);
+    });
+  }, []);
 
   const activeRange = React.useMemo(() => {
     if (preset === "custom") {
@@ -184,7 +192,7 @@ export function ReportsClient({
     return () => {
       cancelled = true;
     };
-  }, [householdId, activeRange.start, activeRange.end, passphrase, decryptField]);
+  }, [householdId, activeRange.start, activeRange.end, passphrase, decryptField, reloadTick]);
 
   const metrics = React.useMemo(() => {
     const incomeRows = rows.filter((r) => r.type === "income");

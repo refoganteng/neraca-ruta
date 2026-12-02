@@ -3,7 +3,12 @@
 import * as React from "react";
 import { Archive, Pencil, Plus, Save } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { markLedgerMutated, markPageSynced, needsLedgerSync } from "@/lib/mutation-sync";
+import {
+  markLedgerMutated,
+  markPageSynced,
+  needsLedgerSync,
+  subscribeLedgerMutations,
+} from "@/lib/mutation-sync";
 import { cn, formatIDR, MONTHS_ID } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,6 +63,24 @@ export function BudgetClient({
     [householdId, year, month]
   );
 
+  const [prevInitialCategories, setPrevInitialCategories] =
+    React.useState(initialCategories);
+  if (prevInitialCategories !== initialCategories) {
+    setPrevInitialCategories(initialCategories);
+    if (year === initialYear && month === initialMonth) {
+      setCategories(initialCategories);
+    }
+  }
+
+  const prevSyncedCategoriesRef = React.useRef(initialCategories);
+  React.useEffect(() => {
+    if (prevSyncedCategoriesRef.current === initialCategories) return;
+    prevSyncedCategoriesRef.current = initialCategories;
+    if (year === initialYear && month === initialMonth) {
+      markPageSynced("budget");
+    }
+  }, [year, month, initialYear, initialMonth, initialCategories]);
+
   React.useEffect(() => {
     if (!needsLedgerSync("budget")) return;
     markPageSynced("budget");
@@ -65,6 +88,14 @@ export function BudgetClient({
       void reload();
     });
   }, [reload]);
+
+  React.useEffect(() => {
+    return subscribeLedgerMutations(() => {
+      if (year !== initialYear || month !== initialMonth) {
+        void reload(year, month);
+      }
+    });
+  }, [reload, year, month, initialYear, initialMonth]);
 
   const handleSaveBudget = async (cat: CategoryItem) => {
     const raw = draftBudgets[cat.id];

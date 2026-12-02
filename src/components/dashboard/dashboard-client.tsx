@@ -15,7 +15,11 @@ import {
   Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { markPageSynced, needsLedgerSync } from "@/lib/mutation-sync";
+import {
+  markPageSynced,
+  needsLedgerSync,
+  subscribeLedgerMutations,
+} from "@/lib/mutation-sync";
 import { DecryptedText } from "@/components/crypto/crypto-provider";
 import {
   calcDeltaPercent,
@@ -127,8 +131,8 @@ export function DashboardClient({
   const isFullYear = month === 0;
 
   const fetchSummary = React.useCallback(
-    async (y: number, m: number, range: 6 | 12) => {
-      setLoading(true);
+    async (y: number, m: number, range: 6 | 12, silent = false) => {
+      if (!silent) setLoading(true);
       setErrorMsg(null);
       try {
         const supabase = createClient();
@@ -242,13 +246,46 @@ export function DashboardClient({
     [householdId]
   );
 
+  // Sync Dashboard state during render whenever router.refresh() delivers fresh Server Component props
+  // (e.g. after mobile + FAB, another tab, Realtime push from another device, or route refresh).
+  const [prevInitialSummary, setPrevInitialSummary] = React.useState(initialSummary);
+  if (prevInitialSummary !== initialSummary) {
+    setPrevInitialSummary(initialSummary);
+    if (year === initialYear && month === initialMonth && rangeMonths === 6) {
+      setSummary(initialSummary);
+      setExpenseCategories(initialTopCategories);
+      setCumulativeSavings(initialCumulativeSavings);
+      setExpenseTrend(initialExpenseTrend);
+      setGoalMatrix(initialGoalMatrix);
+    }
+  }
+
+  const prevSyncedSummaryRef = React.useRef(initialSummary);
+  React.useEffect(() => {
+    if (prevSyncedSummaryRef.current === initialSummary) return;
+    prevSyncedSummaryRef.current = initialSummary;
+    if (year === initialYear && month === initialMonth && rangeMonths === 6) {
+      markPageSynced("dashboard");
+    }
+  }, [initialSummary, year, month, rangeMonths, initialYear, initialMonth]);
+
   React.useEffect(() => {
     if (!needsLedgerSync("dashboard")) return;
     markPageSynced("dashboard");
     void Promise.resolve().then(() => {
-      void fetchSummary(year, month, rangeMonths);
+      void fetchSummary(year, month, rangeMonths, true);
     });
   }, [fetchSummary, year, month, rangeMonths]);
+
+  // If user is viewing a custom period/range (e.g. Setahun Penuh or a past month),
+  // refetch via RPC when any live mutation happens since Server Component only renders the default month.
+  React.useEffect(() => {
+    return subscribeLedgerMutations(() => {
+      if (year !== initialYear || month !== initialMonth || rangeMonths !== 6) {
+        void fetchSummary(year, month, rangeMonths, true);
+      }
+    });
+  }, [fetchSummary, year, month, rangeMonths, initialYear, initialMonth]);
 
   const handlePeriodChange = (nextYear: number, nextMonth: number, nextRange = rangeMonths) => {
     const effectiveRange: 6 | 12 = nextMonth === 0 ? 12 : nextRange;

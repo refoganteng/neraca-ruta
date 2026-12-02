@@ -81,6 +81,29 @@ export function SavingsClient({
     if (m) setMatrix(m as MatrixRow[]);
   }, [householdId]);
 
+  const [prevInitialGoals, setPrevInitialGoals] = React.useState(initialGoals);
+  const [prevInitialMatrix, setPrevInitialMatrix] = React.useState(initialMatrix);
+  if (prevInitialGoals !== initialGoals || prevInitialMatrix !== initialMatrix) {
+    setPrevInitialGoals(initialGoals);
+    setPrevInitialMatrix(initialMatrix);
+    setGoals(initialGoals);
+    setMatrix(initialMatrix);
+  }
+
+  const prevSyncedGoalsRef = React.useRef(initialGoals);
+  const prevSyncedMatrixRef = React.useRef(initialMatrix);
+  React.useEffect(() => {
+    if (
+      prevSyncedGoalsRef.current === initialGoals &&
+      prevSyncedMatrixRef.current === initialMatrix
+    ) {
+      return;
+    }
+    prevSyncedGoalsRef.current = initialGoals;
+    prevSyncedMatrixRef.current = initialMatrix;
+    markPageSynced("tabungan");
+  }, [initialGoals, initialMatrix]);
+
   React.useEffect(() => {
     if (!needsLedgerSync("tabungan")) return;
     markPageSynced("tabungan");

@@ -75,6 +75,11 @@ export function QuickEntryClient({
   month,
 }: QuickEntryClientProps) {
   const [stats, setStats] = React.useState(initialStats);
+  const [prevInitialStats, setPrevInitialStats] = React.useState(initialStats);
+  if (prevInitialStats !== initialStats) {
+    setPrevInitialStats(initialStats);
+    setStats(initialStats);
+  }
 
   const freespaceAccounts = React.useMemo(
     () => accounts.filter((a) => a.type === "freespace"),
