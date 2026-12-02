@@ -2,14 +2,14 @@
 
 import * as React from "react";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  CalendarRange,
-  FileDown,
-  FileSpreadsheet,
-  FileText,
-  PiggyBank,
-} from "lucide-react";
+  MdDateRange,
+  MdDescription,
+  MdFileDownload,
+  MdNorthEast,
+  MdSavings,
+  MdSouthWest,
+  MdTableChart,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeLedgerMutations } from "@/lib/mutation-sync";
 import {
@@ -774,7 +774,7 @@ export function ReportsClient({
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
-            <CalendarRange className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+            <MdDateRange className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             Pilih Periode Laporan
           </CardTitle>
           <CardDescription>
@@ -852,7 +852,7 @@ export function ReportsClient({
               <span className="text-xs font-semibold text-[#065F46] dark:text-[#6EE7B7]">
                 Total Pendapatan
               </span>
-              <ArrowDownLeft className="h-4 w-4 text-[#065F46] dark:text-[#6EE7B7]" aria-hidden="true" />
+              <MdSouthWest className="h-4 w-4 text-[#065F46] dark:text-[#6EE7B7]" aria-hidden="true" />
             </div>
             <p className="font-display text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums">
               {formatIDR(metrics.totalIncome)}
@@ -867,7 +867,7 @@ export function ReportsClient({
               <span className="text-xs font-semibold text-[#9A3412] dark:text-[#FDBA74]">
                 Total Pengeluaran
               </span>
-              <ArrowUpRight className="h-4 w-4 text-[#9A3412] dark:text-[#FDBA74]" aria-hidden="true" />
+              <MdNorthEast className="h-4 w-4 text-[#9A3412] dark:text-[#FDBA74]" aria-hidden="true" />
             </div>
             <p className="font-display text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums">
               {formatIDR(metrics.totalExpense)}
@@ -882,7 +882,7 @@ export function ReportsClient({
               <span className="text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
                 Total Tabungan
               </span>
-              <PiggyBank className="h-4 w-4 text-[#1E40AF] dark:text-[#93C5FD]" aria-hidden="true" />
+              <MdSavings className="h-4 w-4 text-[#1E40AF] dark:text-[#93C5FD]" aria-hidden="true" />
             </div>
             <p className="font-display text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums">
               {formatIDR(metrics.totalSaving)}
@@ -899,7 +899,7 @@ export function ReportsClient({
         <Card className="flex flex-col justify-between">
           <CardHeader>
             <div className="h-10 w-10 rounded-xl bg-[var(--expense-tint)] text-[var(--expense-text)] flex items-center justify-center mb-2">
-              <FileText className="h-5 w-5" aria-hidden="true" />
+              <MdDescription className="h-5 w-5" aria-hidden="true" />
             </div>
             <CardTitle>Download Laporan Ringkasan (PDF)</CardTitle>
             <CardDescription>
@@ -913,7 +913,7 @@ export function ReportsClient({
               disabled={loading || exportingPdf}
               className="w-full"
             >
-              <FileDown className="h-4 w-4" aria-hidden="true" />
+              <MdFileDownload className="h-4 w-4" aria-hidden="true" />
               {exportingPdf ? "Membuat PDF..." : "Download Laporan PDF"}
             </Button>
           </CardContent>
@@ -922,7 +922,7 @@ export function ReportsClient({
         <Card className="flex flex-col justify-between">
           <CardHeader>
             <div className="h-10 w-10 rounded-xl bg-[var(--accent-tint)] text-[var(--accent-text)] flex items-center justify-center mb-2">
-              <FileSpreadsheet className="h-5 w-5" aria-hidden="true" />
+              <MdTableChart className="h-5 w-5" aria-hidden="true" />
             </div>
             <CardTitle>Download Raw Data (Excel .xlsx)</CardTitle>
             <CardDescription>
@@ -939,7 +939,7 @@ export function ReportsClient({
               disabled={loading || exportingXlsx}
               className="w-full"
             >
-              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+              <MdTableChart className="h-4 w-4" aria-hidden="true" />
               {exportingXlsx ? "Membuat Excel..." : "Download Raw Data (.xlsx)"}
             </Button>
           </CardContent>

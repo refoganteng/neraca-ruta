@@ -3,22 +3,22 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowDownLeft,
-  ArrowLeftRight,
-  ArrowUpRight,
-  CalendarClock,
-  Pause,
-  Pencil,
-  PiggyBank,
-  Play,
-  Plus,
-  Repeat,
-  Tag,
-  Target,
-  Trash2,
-  User,
-  Wallet,
-} from "lucide-react";
+  MdAccountBalanceWallet,
+  MdAdd,
+  MdDeleteOutline,
+  MdEdit,
+  MdEventRepeat,
+  MdLocalOffer,
+  MdNorthEast,
+  MdPause,
+  MdPerson,
+  MdPlayArrow,
+  MdRepeat,
+  MdSavings,
+  MdSouthWest,
+  MdSwapHoriz,
+  MdTrackChanges,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { markLedgerMutated } from "@/lib/mutation-sync";
 import {
@@ -38,6 +38,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, Input, Label } from "@/components/ui/primitives";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Modal } from "@/components/ui/modal";
 import {
@@ -160,36 +161,34 @@ export function ScheduledClient({
   const isExpenseFromSaving =
     tab === "expense" && selectedSourceAccount?.type === "saving";
 
-  const applyDefaultsForTab = (
-    nextTab: FormTab,
-    nextMoveMode: "transfer_fs" | "transfer_sv" | "reallocate" = moveMode
-  ) => {
-    if (nextTab === "expense") {
-      setSourceAccountId("");
-      setCategoryId("");
-      setSourceGoalId(goals[0]?.id ?? "");
-    } else if (nextTab === "income") {
-      setTargetAccountId(freespaceAccounts[0]?.id ?? "");
-      setCategoryId("");
-    } else if (nextTab === "saving") {
-      setSourceAccountId("");
-      setTargetAccountId(savingAccounts[0]?.id ?? "");
-      setTargetGoalId(goals[0]?.id ?? "");
-    } else if (nextTab === "move") {
-      setSourceAccountId("");
-      if (nextMoveMode === "transfer_fs") {
-        setTargetAccountId(
-          freespaceAccounts[1]?.id ?? freespaceAccounts[0]?.id ?? ""
-        );
-      } else if (nextMoveMode === "transfer_sv") {
-        setTargetAccountId(savingAccounts[1]?.id ?? savingAccounts[0]?.id ?? "");
-        setSourceGoalId(goals[0]?.id ?? "");
-      } else {
-        setTargetAccountId(savingAccounts[0]?.id ?? "");
-        setSourceGoalId(goals[0]?.id ?? "");
-        setTargetGoalId(goals[1]?.id ?? goals[0]?.id ?? "");
-      }
+  const descriptionPlaceholder = React.useMemo(() => {
+    if (tab === "income") {
+      return "Contoh: Gaji bulanan rutin, uang proyek";
     }
+    if (tab === "saving") {
+      return "Contoh: Nabung rutin dana darurat / pendidikan";
+    }
+    if (tab === "move") {
+      if (moveMode === "transfer_fs") {
+        return "Contoh: Pindah dana rutin BCA ke dompet belanja";
+      }
+      if (moveMode === "transfer_sv") {
+        return "Contoh: Pindah tabungan antar wadah penyimpanan";
+      }
+      return "Contoh: Pindah alokasi dana liburan ke dana pendidikan";
+    }
+    if (isExpenseFromSaving) {
+      return "Contoh: Cicilan / biaya rutin dari tabungan";
+    }
+    return "Contoh: Bayar WiFi, listrik, iuran bulanan";
+  }, [tab, moveMode, isExpenseFromSaving]);
+
+  const applyDefaultsForTab = () => {
+    setSourceAccountId("");
+    setTargetAccountId("");
+    setCategoryId("");
+    setSourceGoalId("");
+    setTargetGoalId("");
   };
 
   const openCreateModal = () => {
@@ -200,10 +199,10 @@ export function ScheduledClient({
     setDescription("");
     setNotes("");
     setSourceAccountId("");
-    setTargetAccountId(freespaceAccounts[0]?.id ?? "");
+    setTargetAccountId("");
     setCategoryId("");
-    setSourceGoalId(goals[0]?.id ?? "");
-    setTargetGoalId(goals[0]?.id ?? "");
+    setSourceGoalId("");
+    setTargetGoalId("");
     setUsageStatus("habis_pakai");
     setActorValue(currentMember?.id ?? "bersama");
     setFrequency("monthly");
@@ -490,10 +489,10 @@ export function ScheduledClient({
   const todayISO = getJakartaTodayISO();
 
   const tabItems: { id: FormTab; label: string; icon: React.ElementType }[] = [
-    { id: "expense", label: "Keluar", icon: ArrowUpRight },
-    { id: "income", label: "Masuk", icon: ArrowDownLeft },
-    { id: "saving", label: "Nabung", icon: PiggyBank },
-    { id: "move", label: "Pindah", icon: ArrowLeftRight },
+    { id: "expense", label: "Keluar", icon: MdNorthEast },
+    { id: "income", label: "Masuk", icon: MdSouthWest },
+    { id: "saving", label: "Nabung", icon: MdSavings },
+    { id: "move", label: "Pindah", icon: MdSwapHoriz },
   ];
 
   return (
@@ -513,7 +512,7 @@ export function ScheduledClient({
           onClick={openCreateModal}
           disabled={!tableReady}
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
+          <MdAdd className="h-4 w-4" aria-hidden="true" />
           Tambah Jadwal
         </Button>
       </div>
@@ -593,7 +592,7 @@ export function ScheduledClient({
         <Card>
           <CardContent className="p-10 text-center space-y-3">
             <div className="mx-auto h-11 w-11 rounded-2xl bg-[var(--bg-subtle)] text-[var(--text-muted)] flex items-center justify-center">
-              <CalendarClock className="h-5 w-5" aria-hidden="true" />
+              <MdEventRepeat className="h-5 w-5" aria-hidden="true" />
             </div>
             <p className="text-sm font-medium text-[var(--text-primary)]">
               Belum ada transaksi terjadwal
@@ -607,7 +606,7 @@ export function ScheduledClient({
               onClick={openCreateModal}
               disabled={!tableReady}
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <MdAdd className="h-4 w-4" aria-hidden="true" />
               Tambah Jadwal Pertama
             </Button>
           </CardContent>
@@ -619,7 +618,7 @@ export function ScheduledClient({
               {
                 key: "income",
                 title: "Pendapatan",
-                icon: ArrowDownLeft,
+                icon: MdSouthWest,
                 headerClass:
                   "bg-[#A7F3D0] dark:bg-[#0F3D2B] border-[#34D399] dark:border-[#1E825A] text-[#064E3B] dark:text-[#6EE7B7]",
                 emptyText: "Belum ada jadwal pendapatan.",
@@ -628,7 +627,7 @@ export function ScheduledClient({
               {
                 key: "expense",
                 title: "Pengeluaran",
-                icon: ArrowUpRight,
+                icon: MdNorthEast,
                 headerClass:
                   "bg-[#FDBA9E] dark:bg-[#472213] border-[#F08A55] dark:border-[#9E4520] text-[#7C2D12] dark:text-[#FDBA74]",
                 emptyText: "Belum ada jadwal pengeluaran.",
@@ -640,7 +639,7 @@ export function ScheduledClient({
               {
                 key: "saving",
                 title: "Tabungan & Pindah",
-                icon: PiggyBank,
+                icon: MdSavings,
                 headerClass:
                   "bg-[#BFDBFE] dark:bg-[#152E52] border-[#60A5FA] dark:border-[#2E5FA3] text-[#1E3A8A] dark:text-[#93C5FD]",
                 emptyText: "Belum ada jadwal tabungan.",
@@ -722,7 +721,7 @@ export function ScheduledClient({
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <Badge variant="neutral">
-                                  <Repeat
+                                  <MdRepeat
                                     className="h-3 w-3 mr-1 inline"
                                     aria-hidden="true"
                                   />
@@ -764,12 +763,12 @@ export function ScheduledClient({
                                   }
                                 >
                                   {s.is_active ? (
-                                    <Pause
+                                    <MdPause
                                       className="h-3.5 w-3.5"
                                       aria-hidden="true"
                                     />
                                   ) : (
-                                    <Play
+                                    <MdPlayArrow
                                       className="h-3.5 w-3.5"
                                       aria-hidden="true"
                                     />
@@ -783,7 +782,7 @@ export function ScheduledClient({
                                   onClick={() => openEditModal(s)}
                                   aria-label={`Edit jadwal ${s.description}`}
                                 >
-                                  <Pencil
+                                  <MdEdit
                                     className="h-3.5 w-3.5"
                                     aria-hidden="true"
                                   />
@@ -796,7 +795,7 @@ export function ScheduledClient({
                                   onClick={() => handleDelete(s)}
                                   aria-label={`Hapus jadwal ${s.description}`}
                                 >
-                                  <Trash2
+                                  <MdDeleteOutline
                                     className="h-3.5 w-3.5"
                                     aria-hidden="true"
                                   />
@@ -831,7 +830,7 @@ export function ScheduledClient({
                                   className="inline-flex items-center gap-1 min-w-0"
                                   title={`Kategori: ${cat.name}`}
                                 >
-                                  <Tag
+                                  <MdLocalOffer
                                     className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0"
                                     aria-hidden="true"
                                   />
@@ -843,7 +842,7 @@ export function ScheduledClient({
                                   className="inline-flex items-center gap-1 min-w-0"
                                   title="Wadah"
                                 >
-                                  <Wallet
+                                  <MdAccountBalanceWallet
                                     className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0"
                                     aria-hidden="true"
                                   />
@@ -859,7 +858,7 @@ export function ScheduledClient({
                                   className="inline-flex items-center gap-1 min-w-0 text-[var(--saving-text)]"
                                   title="Alokasi Tabungan"
                                 >
-                                  <Target
+                                  <MdTrackChanges
                                     className="h-3.5 w-3.5 shrink-0"
                                     aria-hidden="true"
                                   />
@@ -874,7 +873,7 @@ export function ScheduledClient({
                                 className="inline-flex items-center gap-1 text-[var(--text-muted)]"
                                 title={`Pelaku: ${s.actor}`}
                               >
-                                <User
+                                <MdPerson
                                   className="h-3.5 w-3.5 shrink-0"
                                   aria-hidden="true"
                                 />
@@ -885,7 +884,7 @@ export function ScheduledClient({
                             {/* Schedule Footer */}
                             <div className="pt-2.5 border-t border-[var(--border-default)] flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
                               <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-text)]">
-                                <CalendarClock
+                                <MdEventRepeat
                                   className="h-3.5 w-3.5 shrink-0"
                                   aria-hidden="true"
                                 />
@@ -921,43 +920,36 @@ export function ScheduledClient({
         description="Transaksi akan tercatat otomatis saat aplikasi pertama kali dibuka pada tanggal jadwalnya."
         className="sm:max-w-2xl"
       >
-        <div
-          role="tablist"
-          aria-label="Jenis transaksi terjadwal"
-          className="grid grid-cols-4 gap-1 rounded-xl bg-[var(--bg-subtle)] p-1 mb-5"
+        <Tabs
+          value={tab}
+          onValueChange={(v) => {
+            const next = v as FormTab;
+            setTab(next);
+            applyDefaultsForTab();
+          }}
+          className="mb-5"
         >
-          {tabItems.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setTab(item.id);
-                  applyDefaultsForTab(item.id, moveMode);
-                }}
-                className={cn(
-                  "flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-medium transition-colors",
-                  active
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
+          <TabsList
+            aria-label="Jenis transaksi terjadwal"
+            className="grid w-full grid-cols-4 gap-1"
+          >
+            {tabItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <TabsTrigger key={item.id} value={item.id} className="py-2">
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {item.label}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </Tabs>
 
         <form onSubmit={handleSave} className="space-y-4">
           {/* Schedule Configuration Box */}
           <div className="rounded-xl border border-[var(--accent-solid)]/30 bg-[var(--accent-tint)]/45 p-3.5 space-y-3">
             <p className="text-xs font-semibold text-[var(--accent-text)] flex items-center gap-1.5">
-              <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+              <MdEventRepeat className="h-3.5 w-3.5" aria-hidden="true" />
               Pengaturan Jadwal
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1017,7 +1009,7 @@ export function ScheduledClient({
                 onValueChange={(v) => {
                   const m = v as "transfer_fs" | "transfer_sv" | "reallocate";
                   setMoveMode(m);
-                  applyDefaultsForTab("move", m);
+                  applyDefaultsForTab();
                 }}
               >
                 <SelectTrigger>
@@ -1038,7 +1030,7 @@ export function ScheduledClient({
               <CurrencyInput
                 id="sched-amount"
                 required
-                placeholder="350.000"
+                placeholder=""
                 value={amount}
                 onValueChange={setAmount}
               />
@@ -1048,7 +1040,7 @@ export function ScheduledClient({
               <Input
                 id="sched-desc"
                 required
-                placeholder="Contoh: Bayar WiFi bulanan"
+                placeholder={descriptionPlaceholder}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
@@ -1251,7 +1243,7 @@ export function ScheduledClient({
                     onValueChange={setSourceGoalId}
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih alokasi asal" />
                     </SelectTrigger>
                     <SelectContent>
                       {goals.map((g) => (
@@ -1269,7 +1261,7 @@ export function ScheduledClient({
                     onValueChange={setTargetGoalId}
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih alokasi tujuan" />
                     </SelectTrigger>
                     <SelectContent>
                       {goals.map((g) => (
@@ -1290,7 +1282,7 @@ export function ScheduledClient({
                     }}
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih wadah tabungan" />
                     </SelectTrigger>
                     <SelectContent>
                       {savingAccounts.map((a) => (
@@ -1311,7 +1303,7 @@ export function ScheduledClient({
                     onValueChange={setSourceAccountId}
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih wadah asal" />
                     </SelectTrigger>
                     <SelectContent>
                       {(moveMode === "transfer_fs"
@@ -1332,7 +1324,7 @@ export function ScheduledClient({
                     onValueChange={setTargetAccountId}
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih wadah tujuan" />
                     </SelectTrigger>
                     <SelectContent>
                       {(moveMode === "transfer_fs"

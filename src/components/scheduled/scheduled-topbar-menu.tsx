@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarClock, CheckCircle2, Clock } from "lucide-react";
+import { MdAccessTime, MdArrowForward, MdCheckCircle, MdEventRepeat } from "react-icons/md";
 import { cn, formatDateID, formatIDR } from "@/lib/utils";
 import {
   buildRollingWindowQueue,
@@ -67,7 +67,7 @@ export function ScheduledTopbarMenu({
             : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
         )}
       >
-        <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <MdEventRepeat className="h-4 w-4 shrink-0" aria-hidden="true" />
         {badgeCount > 0 ? (
           <span
             className={cn(
@@ -99,7 +99,7 @@ export function ScheduledTopbarMenu({
             <div className="rounded-xl border border-[var(--accent-solid)]/30 bg-[var(--accent-tint)] p-3.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]">
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <MdCheckCircle className="h-4 w-4" aria-hidden="true" />
                   Baru dijalankan otomatis hari ini
                 </span>
                 <button
@@ -155,12 +155,12 @@ export function ScheduledTopbarMenu({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           {isExecuted ? (
-                            <CheckCircle2
+                            <MdCheckCircle
                               className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"
                               aria-label="Sudah dijalankan"
                             />
                           ) : isPending ? (
-                            <Clock
+                            <MdAccessTime
                               className="h-3.5 w-3.5 text-[var(--saving-text)] shrink-0"
                               aria-label="Menunggu saldo"
                             />
@@ -217,7 +217,7 @@ export function ScheduledTopbarMenu({
               className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white hover:opacity-90 transition-opacity w-full sm:w-auto"
             >
               <span>Kelola Transaksi Terjadwal</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <MdArrowForward className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
         </div>

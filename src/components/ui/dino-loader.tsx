@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { DINO_LOADER_DATA_URI } from "@/lib/dino-data-uri";
 
 interface DinoLoaderProps {
   message?: string;
@@ -57,10 +58,13 @@ export function DinoLoader({
         />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/favicon.webp?v=3"
-          alt="Dino NERUTA sedang memuat"
+          src={DINO_LOADER_DATA_URI}
+          alt=""
+          aria-hidden="true"
           width={88}
           height={88}
+          loading="eager"
+          decoding="sync"
           className="relative h-20 w-20 sm:h-22 sm:w-22 object-contain animate-bounce [animation-duration:1.4s]"
         />
       </div>

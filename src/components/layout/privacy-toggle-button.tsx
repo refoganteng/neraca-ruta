@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { MdVisibility, MdVisibilityOff } from "react-icons/md";
 import { cn } from "@/lib/utils";
 
 const PRIVACY_KEY = "neruta-privacy-mode";
@@ -68,9 +68,9 @@ export function PrivacyToggleButton() {
       )}
     >
       {isHidden ? (
-        <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <MdVisibility className="h-4 w-4 shrink-0" aria-hidden="true" />
       ) : (
-        <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <MdVisibilityOff className="h-4 w-4 shrink-0" aria-hidden="true" />
       )}
     </button>
   );

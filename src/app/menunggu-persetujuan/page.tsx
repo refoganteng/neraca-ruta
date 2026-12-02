@@ -3,14 +3,14 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  Clock,
-  LogOut,
-  MessageCircle,
-  Moon,
-  RefreshCw,
-  ShieldAlert,
-  Sun,
-} from "lucide-react";
+  MdAccessTime,
+  MdChatBubbleOutline,
+  MdDarkMode,
+  MdGppMaybe,
+  MdLightMode,
+  MdLogout,
+  MdRefresh,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/primitives";
@@ -129,9 +129,9 @@ export default function MenungguPersetujuanPage() {
             }
           >
             {theme === "dark" ? (
-              <Sun className="h-4 w-4" aria-hidden="true" />
+              <MdLightMode className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <Moon className="h-4 w-4" aria-hidden="true" />
+              <MdDarkMode className="h-4 w-4" aria-hidden="true" />
             )}
           </Button>
         </div>
@@ -149,12 +149,12 @@ export default function MenungguPersetujuanPage() {
           <div className="flex justify-center">
             {status === "rejected" ? (
               <Badge variant="danger" className="gap-1.5 px-3 py-1">
-                <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                <MdGppMaybe className="h-3.5 w-3.5" aria-hidden="true" />
                 Permintaan Akses Ditolak
               </Badge>
             ) : (
               <Badge variant="saving" className="gap-1.5 px-3 py-1">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                <MdAccessTime className="h-3.5 w-3.5" aria-hidden="true" />
                 Menunggu Konfirmasi Admin
               </Badge>
             )}
@@ -185,7 +185,7 @@ export default function MenungguPersetujuanPage() {
               rel="noopener noreferrer"
               className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#15803D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2"
             >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <MdChatBubbleOutline className="h-4 w-4" aria-hidden="true" />
               Minta Izin Admin via WhatsApp
             </a>
 
@@ -197,7 +197,7 @@ export default function MenungguPersetujuanPage() {
                 disabled={checking || signingOut}
                 className="w-full sm:flex-1"
               >
-                <RefreshCw
+                <MdRefresh
                   className={`h-4 w-4 ${checking ? "animate-spin" : ""}`}
                   aria-hidden="true"
                 />
@@ -210,7 +210,7 @@ export default function MenungguPersetujuanPage() {
                 disabled={signingOut || checking}
                 className="w-full sm:flex-1 text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-tint)]"
               >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <MdLogout className="h-4 w-4" aria-hidden="true" />
                 {signingOut ? "Keluar..." : "Keluar / Ganti Akun"}
               </Button>
             </div>

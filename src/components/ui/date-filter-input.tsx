@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Calendar } from "lucide-react";
+import { MdCalendarToday } from "react-icons/md";
 import { cn } from "@/lib/utils";
 
 interface DateFilterInputProps {
@@ -60,7 +60,7 @@ export function DateFilterInput({
         {value ? formatDisplayDDMMYYYY(value) : placeholder}
       </span>
 
-      <Calendar
+      <MdCalendarToday
         className="h-4 w-4 text-[var(--text-muted)] shrink-0 pointer-events-none"
         aria-hidden="true"
       />

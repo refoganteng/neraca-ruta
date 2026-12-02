@@ -4,16 +4,16 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight,
-  Bell,
-  BellOff,
-  BellRing,
-  CalendarClock,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
+  MdAdd,
+  MdArrowForward,
+  MdDeleteOutline,
+  MdEdit,
+  MdEventRepeat,
+  MdNotifications,
+  MdNotificationsActive,
+  MdNotificationsOff,
+  MdRestore,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -293,11 +293,11 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
             disabled={!tableReady}
             title="Tambah ulang reminder bawaan"
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <MdRestore className="h-3.5 w-3.5" aria-hidden="true" />
             Tambah Bawaan
           </Button>
           <Button type="button" onClick={openCreateModal} disabled={!tableReady}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <MdAdd className="h-4 w-4" aria-hidden="true" />
             Tambah Reminder
           </Button>
         </div>
@@ -349,7 +349,7 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
                   : "bg-[var(--bg-subtle)] text-[var(--text-muted)]"
               )}
             >
-              <BellRing className="h-5 w-5" aria-hidden="true" />
+              <MdNotificationsActive className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
               <p className="text-xs font-medium text-[var(--text-muted)]">
@@ -375,7 +375,7 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
               size="sm"
               onClick={resetDismissed}
             >
-              <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+              <MdNotifications className="h-3.5 w-3.5" aria-hidden="true" />
               Tampilkan Popup Sekarang
             </Button>
           ) : null}
@@ -398,7 +398,7 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
               onClick={openCreateModal}
               disabled={!tableReady}
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <MdAdd className="h-4 w-4" aria-hidden="true" />
               Tambah Reminder
             </Button>
           </CardContent>
@@ -440,7 +440,7 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
                     {/* Day Pills */}
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
                       <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] mr-1">
-                        <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                        <MdEventRepeat className="h-3.5 w-3.5" aria-hidden="true" />
                         Setiap tanggal:
                       </span>
                       {r.days.map((d) => {
@@ -468,7 +468,7 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
                           className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-text)] hover:underline"
                         >
                           {r.action_label || r.action_path}
-                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                          <MdArrowForward className="h-3 w-3" aria-hidden="true" />
                         </Link>
                       </div>
                     ) : null}
@@ -486,12 +486,12 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
                     >
                       {r.is_enabled ? (
                         <>
-                          <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          <MdNotificationsOff className="h-3.5 w-3.5" aria-hidden="true" />
                           Nonaktifkan
                         </>
                       ) : (
                         <>
-                          <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                          <MdNotifications className="h-3.5 w-3.5" aria-hidden="true" />
                           Aktifkan
                         </>
                       )}
@@ -504,7 +504,7 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
                       disabled={!tableReady}
                       aria-label={`Edit reminder ${r.title}`}
                     >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      <MdEdit className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                     <Button
                       type="button"
@@ -515,7 +515,7 @@ export function RemindersClient({ householdId }: RemindersClientProps) {
                       aria-label={`Hapus reminder ${r.title}`}
                       className="hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      <MdDeleteOutline className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </div>
                 </CardContent>

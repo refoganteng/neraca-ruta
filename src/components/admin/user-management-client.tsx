@@ -3,23 +3,31 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  Activity,
-  AlertTriangle,
-  Check,
-  Clock,
-  Home,
-  RefreshCw,
-  Search,
-  Trash2,
-  Users,
-  X,
-} from "lucide-react";
+  MdAccessTime,
+  MdCheck,
+  MdClose,
+  MdDeleteOutline,
+  MdGroup,
+  MdHome,
+  MdRefresh,
+  MdSearch,
+  MdShowChart,
+  MdWarningAmber,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatDateID } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { Badge, Input, Label } from "@/components/ui/primitives";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type {
   AccessRequestStatus,
   AppAccessRequest,
@@ -223,7 +231,7 @@ export function UserManagementClient({
           disabled={refreshing}
           className="w-full sm:w-auto"
         >
-          <RefreshCw
+          <MdRefresh
             className={cn("h-4 w-4", refreshing && "animate-spin")}
             aria-hidden="true"
           />
@@ -239,7 +247,7 @@ export function UserManagementClient({
               <span className="text-xs font-semibold text-[#365314] dark:text-[#BEF264]">
                 Total Pendaftar
               </span>
-              <Users
+              <MdGroup
                 className="h-4 w-4 text-[#365314] dark:text-[#BEF264] shrink-0"
                 aria-hidden="true"
               />
@@ -259,7 +267,7 @@ export function UserManagementClient({
               <span className="text-xs font-semibold text-[#713F12] dark:text-[#FDE047]">
                 Menunggu Konfirmasi
               </span>
-              <Clock
+              <MdAccessTime
                 className="h-4 w-4 text-[#713F12] dark:text-[#FDE047] shrink-0"
                 aria-hidden="true"
               />
@@ -279,7 +287,7 @@ export function UserManagementClient({
               <span className="text-xs font-semibold text-[#065F46] dark:text-[#6EE7B7]">
                 Sudah Buat Ruta
               </span>
-              <Home
+              <MdHome
                 className="h-4 w-4 text-[#065F46] dark:text-[#6EE7B7] shrink-0"
                 aria-hidden="true"
               />
@@ -301,7 +309,7 @@ export function UserManagementClient({
               <span className="text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
                 Total Transaksi
               </span>
-              <Activity
+              <MdShowChart
                 className="h-4 w-4 text-[#1E40AF] dark:text-[#93C5FD] shrink-0"
                 aria-hidden="true"
               />
@@ -369,7 +377,7 @@ export function UserManagementClient({
         </div>
 
         <div className="relative w-full md:w-72">
-          <Search
+          <MdSearch
             className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2"
             aria-hidden="true"
           />
@@ -397,27 +405,24 @@ export function UserManagementClient({
             </div>
           ) : (
             <>
-              {/* Desktop Full Table */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)]/50 text-xs font-medium text-[var(--text-secondary)]">
-                      <th className="py-3 px-4">Pengguna</th>
-                      <th className="py-3 px-4">Status Akses</th>
-                      <th className="py-3 px-4">Status Rumah Tangga</th>
-                      <th className="py-3 px-4 text-right">Transaksi</th>
-                      <th className="py-3 px-4 text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-default)] text-xs">
+              {/* Desktop Full Table (shadcn Table) */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-[var(--bg-subtle)]/50 hover:bg-[var(--bg-subtle)]/50">
+                      <TableHead className="py-3 px-4 text-[var(--text-secondary)]">Pengguna</TableHead>
+                      <TableHead className="py-3 px-4 text-[var(--text-secondary)]">Status Akses</TableHead>
+                      <TableHead className="py-3 px-4 text-[var(--text-secondary)]">Status Rumah Tangga</TableHead>
+                      <TableHead className="py-3 px-4 text-right text-[var(--text-secondary)]">Transaksi</TableHead>
+                      <TableHead className="py-3 px-4 text-right text-[var(--text-secondary)]">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="text-xs">
                     {filteredUsers.map((u) => {
                       const isBusyRow = busyId === u.id;
                       return (
-                        <tr
-                          key={u.id}
-                          className="hover:bg-[var(--bg-subtle)]/35 transition-colors"
-                        >
-                          <td className="py-3 px-4">
+                        <TableRow key={u.id}>
+                          <TableCell className="py-3 px-4">
                             <div className="flex items-center gap-2.5 min-w-0">
                               {u.avatar_url ? (
                                 // eslint-disable-next-line @next/next/no-img-element
@@ -447,8 +452,8 @@ export function UserManagementClient({
                                 </p>
                               </div>
                             </div>
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 whitespace-nowrap">
                             {u.status === "pending" ? (
                               <Badge variant="saving">Menunggu</Badge>
                             ) : u.status === "approved" ? (
@@ -456,8 +461,8 @@ export function UserManagementClient({
                             ) : (
                               <Badge variant="danger">Ditolak</Badge>
                             )}
-                          </td>
-                          <td className="py-3 px-4">
+                          </TableCell>
+                          <TableCell className="py-3 px-4">
                             {!rpcReady ? (
                               <span className="text-[var(--text-muted)]">-</span>
                             ) : u.has_household ? (
@@ -475,8 +480,8 @@ export function UserManagementClient({
                             ) : (
                               <Badge variant="neutral">Belum Buat Ruta</Badge>
                             )}
-                          </td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 text-right whitespace-nowrap">
                             {!rpcReady ? (
                               <span className="text-[var(--text-muted)]">-</span>
                             ) : (
@@ -492,8 +497,8 @@ export function UserManagementClient({
                                 </p>
                               </div>
                             )}
-                          </td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1.5">
                               {u.status !== "approved" ? (
                                 <Button
@@ -505,7 +510,7 @@ export function UserManagementClient({
                                   }
                                   className="h-8 px-2.5 text-xs"
                                 >
-                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <MdCheck className="h-3.5 w-3.5" aria-hidden="true" />
                                   Setujui
                                 </Button>
                               ) : null}
@@ -520,7 +525,7 @@ export function UserManagementClient({
                                   }
                                   className="h-8 px-2.5 text-xs text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-tint)]"
                                 >
-                                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <MdClose className="h-3.5 w-3.5" aria-hidden="true" />
                                   Tolak
                                 </Button>
                               ) : null}
@@ -537,15 +542,15 @@ export function UserManagementClient({
                                 title="Hapus akun & rumah tangga buatannya"
                                 className="h-8 w-8 text-[var(--text-muted)] hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
                               >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <MdDeleteOutline className="h-3.5 w-3.5" aria-hidden="true" />
                               </Button>
                             </div>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
 
               {/* Mobile Cards */}
@@ -616,7 +621,7 @@ export function UserManagementClient({
                             onClick={() => void handleUpdateStatus(u, "approved")}
                             className="h-8 px-2.5 text-xs"
                           >
-                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            <MdCheck className="h-3.5 w-3.5" aria-hidden="true" />
                             Setujui
                           </Button>
                         ) : null}
@@ -629,7 +634,7 @@ export function UserManagementClient({
                             onClick={() => void handleUpdateStatus(u, "rejected")}
                             className="h-8 px-2.5 text-xs text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-tint)]"
                           >
-                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            <MdClose className="h-3.5 w-3.5" aria-hidden="true" />
                             Tolak
                           </Button>
                         ) : null}
@@ -645,7 +650,7 @@ export function UserManagementClient({
                           aria-label={`Hapus akun ${u.email}`}
                           className="h-8 w-8 ml-auto text-[var(--text-muted)] hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
                         >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <MdDeleteOutline className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
                       </div>
                     </li>
@@ -672,7 +677,7 @@ export function UserManagementClient({
         {deleteTarget ? (
           <form onSubmit={handleConfirmDelete} className="space-y-4">
             <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3.5 text-xs text-[var(--danger-text)] leading-relaxed flex items-start gap-2.5">
-              <AlertTriangle
+              <MdWarningAmber
                 className="h-4 w-4 shrink-0 mt-0.5"
                 aria-hidden="true"
               />
@@ -733,7 +738,7 @@ export function UserManagementClient({
                 }
                 className="w-full sm:w-auto bg-[var(--danger-solid)] hover:bg-[var(--danger-solid)]/90 text-white"
               >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <MdDeleteOutline className="h-4 w-4" aria-hidden="true" />
                 {busyId ? "Menghapus..." : "Hapus Permanen"}
               </Button>
             </div>

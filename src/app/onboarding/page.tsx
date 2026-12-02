@@ -3,17 +3,17 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  Check,
-  Eye,
-  EyeOff,
-  KeyRound,
-  LogOut,
-  Moon,
-  Plus,
-  Sparkles,
-  Sun,
-  Trash2,
-} from "lucide-react";
+  MdAdd,
+  MdAutoAwesome,
+  MdCheck,
+  MdDarkMode,
+  MdDeleteOutline,
+  MdLightMode,
+  MdLogout,
+  MdVisibility,
+  MdVisibilityOff,
+  MdVpnKey,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
@@ -393,7 +393,7 @@ export default function OnboardingPage() {
                 className="text-xs text-[var(--text-muted)] hover:text-[var(--danger-text)]"
                 title="Batal dan keluar ke halaman login"
               >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <MdLogout className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">
                   {signingOut ? "Keluar..." : "Keluar"}
                 </span>
@@ -409,9 +409,9 @@ export default function OnboardingPage() {
                 title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
               >
                 {theme === "dark" ? (
-                  <Sun className="h-4 w-4" aria-hidden="true" />
+                  <MdLightMode className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <Moon className="h-4 w-4" aria-hidden="true" />
+                  <MdDarkMode className="h-4 w-4" aria-hidden="true" />
                 )}
               </Button>
             </div>
@@ -452,7 +452,7 @@ export default function OnboardingPage() {
                           : "bg-[var(--bg-muted)] text-[var(--text-muted)]"
                     )}
                   >
-                    {isDone ? <Check className="h-3 w-3" aria-hidden="true" /> : s.id}
+                    {isDone ? <MdCheck className="h-3 w-3" aria-hidden="true" /> : s.id}
                   </span>
                   <span className="text-xs font-semibold truncate">{s.label}</span>
                 </button>
@@ -610,7 +610,7 @@ export default function OnboardingPage() {
                             aria-label="Hapus alokasi"
                             onClick={() => setGoals(goals.filter((_, i) => i !== idx))}
                           >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            <MdDeleteOutline className="h-4 w-4" aria-hidden="true" />
                           </Button>
                         </div>
                       </div>
@@ -625,7 +625,7 @@ export default function OnboardingPage() {
                       setGoals([...goals, { name: "", target: "", monthly: "" }])
                     }
                   >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Tambah Alokasi
+                    <MdAdd className="h-3.5 w-3.5" aria-hidden="true" /> Tambah Alokasi
                   </Button>
                 </section>
 
@@ -713,7 +713,7 @@ export default function OnboardingPage() {
                               setAccounts(accounts.filter((_, i) => i !== idx))
                             }
                           >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            <MdDeleteOutline className="h-4 w-4" aria-hidden="true" />
                           </Button>
                         </div>
                       </div>
@@ -737,7 +737,7 @@ export default function OnboardingPage() {
                       ])
                     }
                   >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Tambah Wadah
+                    <MdAdd className="h-3.5 w-3.5" aria-hidden="true" /> Tambah Wadah
                   </Button>
                 </section>
               </div>
@@ -769,7 +769,7 @@ export default function OnboardingPage() {
                   onClick={() => setCategories(SAMPLE_GENERAL_CATEGORIES)}
                   className="shrink-0 text-xs"
                 >
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <MdAutoAwesome className="h-3.5 w-3.5" aria-hidden="true" />
                   Isi Contoh Umum
                 </Button>
               </div>
@@ -856,7 +856,7 @@ export default function OnboardingPage() {
                         }
                         className="h-10 w-10"
                       >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        <MdDeleteOutline className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     </div>
                   </div>
@@ -874,7 +874,7 @@ export default function OnboardingPage() {
                   ])
                 }
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Tambah Kategori
+                <MdAdd className="h-3.5 w-3.5" aria-hidden="true" /> Tambah Kategori
               </Button>
 
               <div className="pt-3 border-t border-[var(--border-default)]/70 flex items-center justify-between gap-3">
@@ -890,7 +890,7 @@ export default function OnboardingPage() {
             <div className="space-y-5">
               <div className="flex items-start gap-3">
                 <div className="h-10 w-10 rounded-xl bg-[var(--accent-tint)] text-[var(--accent-text)] flex items-center justify-center shrink-0 mt-0.5">
-                  <KeyRound className="h-5 w-5" aria-hidden="true" />
+                  <MdVpnKey className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div>
                   <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
@@ -922,9 +922,9 @@ export default function OnboardingPage() {
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
                       >
                         {showPass ? (
-                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          <MdVisibilityOff className="h-4 w-4" aria-hidden="true" />
                         ) : (
-                          <Eye className="h-4 w-4" aria-hidden="true" />
+                          <MdVisibility className="h-4 w-4" aria-hidden="true" />
                         )}
                       </button>
                     </div>
@@ -953,9 +953,9 @@ export default function OnboardingPage() {
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-40 p-1"
                       >
                         {showConfirmPass ? (
-                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          <MdVisibilityOff className="h-4 w-4" aria-hidden="true" />
                         ) : (
-                          <Eye className="h-4 w-4" aria-hidden="true" />
+                          <MdVisibility className="h-4 w-4" aria-hidden="true" />
                         )}
                       </button>
                     </div>

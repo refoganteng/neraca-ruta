@@ -3,17 +3,17 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  CheckCircle2,
-  Circle,
-  Clock,
-  PiggyBank,
-  Plus,
-  RefreshCw,
-  Scale,
-  Wallet,
-} from "lucide-react";
+  MdAccessTime,
+  MdAccountBalanceWallet,
+  MdAdd,
+  MdBalance,
+  MdCheckCircle,
+  MdNorthEast,
+  MdRadioButtonUnchecked,
+  MdRefresh,
+  MdSavings,
+  MdSouthWest,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import {
   markPageSynced,
@@ -32,6 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, Skeleton } from "@/components/ui/primitives";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ShadcnSelect,
   SelectContent,
@@ -377,7 +378,7 @@ export function DashboardClient({
               title="Muat ulang"
               className="shrink-0"
             >
-              <RefreshCw
+              <MdRefresh
                 className={cn("h-4 w-4", loading && "animate-spin")}
                 aria-hidden="true"
               />
@@ -387,7 +388,7 @@ export function DashboardClient({
           <div className="grid grid-cols-2 sm:flex items-center gap-2">
             <Link href="/wadah" className="w-full sm:w-auto">
               <Button type="button" variant="outline" className="w-full sm:w-auto">
-                <Scale className="h-4 w-4" aria-hidden="true" />
+                <MdBalance className="h-4 w-4" aria-hidden="true" />
                 Cek Balance
               </Button>
             </Link>
@@ -397,7 +398,7 @@ export function DashboardClient({
               onClick={() => openQuickAdd("expense")}
               className="w-full sm:w-auto"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <MdAdd className="h-4 w-4" aria-hidden="true" />
               Catat Transaksi
             </Button>
           </div>
@@ -442,7 +443,7 @@ export function DashboardClient({
                   <span className="text-xs font-semibold text-[#365314] dark:text-[#BEF264] truncate">
                     Freespace
                   </span>
-                  <Wallet className="h-4 w-4 text-[#365314] dark:text-[#BEF264] shrink-0" aria-hidden="true" />
+                  <MdAccountBalanceWallet className="h-4 w-4 text-[#365314] dark:text-[#BEF264] shrink-0" aria-hidden="true" />
                 </div>
                 <p className="font-display text-2xl sm:text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
                   {formatIDR(summary.total_freespace)}
@@ -460,7 +461,7 @@ export function DashboardClient({
                   <span className="text-[11px] sm:text-xs font-semibold text-[#713F12] dark:text-[#FDE047] truncate">
                     Total Tabungan
                   </span>
-                  <PiggyBank className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#713F12] dark:text-[#FDE047] shrink-0" aria-hidden="true" />
+                  <MdSavings className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#713F12] dark:text-[#FDE047] shrink-0" aria-hidden="true" />
                 </div>
                 <p className="font-display text-base sm:text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
                   {formatIDR(summary.total_saving)}
@@ -478,7 +479,7 @@ export function DashboardClient({
                   <span className="text-[11px] sm:text-xs font-semibold text-[#065F46] dark:text-[#6EE7B7] truncate">
                     Pendapatan
                   </span>
-                  <ArrowDownLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#065F46] dark:text-[#6EE7B7] shrink-0" aria-hidden="true" />
+                  <MdSouthWest className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#065F46] dark:text-[#6EE7B7] shrink-0" aria-hidden="true" />
                 </div>
                 <p className="font-display text-base sm:text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
                   {formatIDR(summary.month_income)}
@@ -498,7 +499,7 @@ export function DashboardClient({
                   <span className="text-[11px] sm:text-xs font-semibold text-[#9A3412] dark:text-[#FDBA74] truncate">
                     Pengeluaran
                   </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#9A3412] dark:text-[#FDBA74] shrink-0" aria-hidden="true" />
+                  <MdNorthEast className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#9A3412] dark:text-[#FDBA74] shrink-0" aria-hidden="true" />
                 </div>
                 <p className="font-display text-base sm:text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
                   {formatIDR(summary.month_expense)}
@@ -520,7 +521,7 @@ export function DashboardClient({
                   <span className="text-[11px] sm:text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD] truncate">
                     {isFullYear ? `Nabung ${year}` : "Nabung Bulan Ini"}
                   </span>
-                  <Scale className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#1E40AF] dark:text-[#93C5FD] shrink-0" aria-hidden="true" />
+                  <MdBalance className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#1E40AF] dark:text-[#93C5FD] shrink-0" aria-hidden="true" />
                 </div>
                 <p className="font-display text-base sm:text-lg 2xl:text-xl font-bold text-[#161916] dark:text-[#F2F5F0] tabular-nums truncate">
                   {formatIDR(summary.month_saving)}
@@ -547,23 +548,24 @@ export function DashboardClient({
                   </p>
                 </div>
                 {!isFullYear ? (
-                  <div className="flex items-center gap-1 rounded-lg bg-[var(--bg-subtle)] p-0.5">
-                    {([6, 12] as const).map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => handlePeriodChange(year, month, r)}
-                        className={cn(
-                          "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                          rangeMonths === r
-                            ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                            : "text-[var(--text-secondary)]"
-                        )}
-                      >
-                        {r}B
-                      </button>
-                    ))}
-                  </div>
+                  <Tabs
+                    value={String(rangeMonths)}
+                    onValueChange={(v) =>
+                      handlePeriodChange(year, month, Number(v) as 6 | 12)
+                    }
+                  >
+                    <TabsList className="h-auto rounded-lg p-0.5">
+                      {([6, 12] as const).map((r) => (
+                        <TabsTrigger
+                          key={r}
+                          value={String(r)}
+                          className="rounded-md px-2.5 py-1 text-xs"
+                        >
+                          {r}B
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
                 ) : (
                   <Badge variant="neutral">Jan - Des {year}</Badge>
                 )}
@@ -779,17 +781,17 @@ export function DashboardClient({
                                   >
                                     <span className="inline-flex items-center gap-2 min-w-0">
                                       {isDone ? (
-                                        <CheckCircle2
+                                        <MdCheckCircle
                                           className="h-4 w-4 text-[var(--accent-text)] shrink-0"
                                           aria-label="Target bulanan tercapai"
                                         />
                                       ) : isPartial ? (
-                                        <Clock
+                                        <MdAccessTime
                                           className="h-4 w-4 text-[var(--saving-text)] shrink-0"
                                           aria-label="Baru sebagian"
                                         />
                                       ) : (
-                                        <Circle
+                                        <MdRadioButtonUnchecked
                                           className="h-4 w-4 text-[var(--text-muted)] shrink-0"
                                           aria-label="Belum setor"
                                         />
@@ -921,7 +923,7 @@ export function DashboardClient({
                                   <span className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5 truncate">
                                     <span className="truncate privacy-blur">{g.name}</span>
                                     {g.is_saved_this_month ? (
-                                      <CheckCircle2
+                                      <MdCheckCircle
                                         className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"
                                         aria-label="Sudah nabung bulan ini"
                                       />

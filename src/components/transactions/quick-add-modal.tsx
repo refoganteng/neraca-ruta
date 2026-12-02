@@ -3,12 +3,12 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
-  ArrowDownLeft,
-  ArrowLeftRight,
-  ArrowUpRight,
-  PiggyBank,
-} from "lucide-react";
+  MdNorthEast,
+  MdSavings,
+  MdSouthWest,
+  MdSwapHoriz,
+  MdWarningAmber,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { markLedgerMutated } from "@/lib/mutation-sync";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
@@ -16,6 +16,7 @@ import { isEncryptedText } from "@/lib/crypto";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   ShadcnSelect,
@@ -28,7 +29,6 @@ import {
 } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
-  cn,
   FAMILY_ROLE_LABELS,
   formatIDR,
   getJakartaTodayISO,
@@ -179,17 +179,14 @@ function QuickAddModalInner({
   const [sourceAccountId, setSourceAccountId] = React.useState(
     () => initialTransaction?.source_account_id ?? ""
   );
-  const [targetAccountId, setTargetAccountId] = React.useState(() => {
-    if (initialTransaction?.target_account_id) return initialTransaction.target_account_id;
-    return derivedInitialTab === "saving"
-      ? savingAccounts[0]?.id ?? ""
-      : freespaceAccounts[0]?.id ?? "";
-  });
+  const [targetAccountId, setTargetAccountId] = React.useState(
+    () => initialTransaction?.target_account_id ?? ""
+  );
   const [sourceGoalId, setSourceGoalId] = React.useState(
-    () => initialTransaction?.source_goal_id ?? goals[0]?.id ?? ""
+    () => initialTransaction?.source_goal_id ?? ""
   );
   const [targetGoalId, setTargetGoalId] = React.useState(
-    () => initialTransaction?.target_goal_id ?? goals[0]?.id ?? ""
+    () => initialTransaction?.target_goal_id ?? ""
   );
   const [usageStatus, setUsageStatus] = React.useState<SavingUsageStatus>(
     () => initialTransaction?.saving_usage_status ?? "habis_pakai"
@@ -322,46 +319,46 @@ function QuickAddModalInner({
       ? parsedNumericAmount - availableSourceGoalBalance
       : 0;
 
-  const applyDefaultsForTab = (
-    nextTab: QuickAddTab,
-    nextMoveMode: "transfer_fs" | "transfer_sv" | "withdraw_sv" = moveMode
-  ) => {
-    if (nextTab === "expense") {
-      setSourceAccountId("");
-      setCategoryId("");
-      setSourceGoalId(goals[0]?.id ?? "");
-    } else if (nextTab === "income") {
-      setTargetAccountId(freespaceAccounts[0]?.id ?? "");
-      setCategoryId("");
-    } else if (nextTab === "saving") {
-      setSourceAccountId("");
-      setTargetAccountId(savingAccounts[0]?.id ?? "");
-      setTargetGoalId(goals[0]?.id ?? "");
-    } else if (nextTab === "move") {
-      setSourceAccountId("");
-      if (nextMoveMode === "transfer_fs") {
-        setTargetAccountId(freespaceAccounts[1]?.id ?? freespaceAccounts[0]?.id ?? "");
-      } else if (nextMoveMode === "transfer_sv") {
-        setTargetAccountId(savingAccounts[1]?.id ?? savingAccounts[0]?.id ?? "");
-        setSourceGoalId(goals[0]?.id ?? "");
-        setTargetGoalId(goals[0]?.id ?? "");
-      } else {
-        setSourceGoalId(goals[0]?.id ?? "");
-        setTargetAccountId(freespaceAccounts[0]?.id ?? "");
-      }
+  const descriptionPlaceholder = React.useMemo(() => {
+    if (tab === "income") {
+      return "Contoh: Gaji bulanan, bonus proyek, hasil usaha";
     }
+    if (tab === "saving") {
+      return "Contoh: Nabung dana darurat, beli emas, investasi";
+    }
+    if (tab === "move") {
+      if (moveMode === "transfer_fs") {
+        return "Contoh: Pindah dana BCA ke GoPay / tarik tunai";
+      }
+      if (moveMode === "transfer_sv") {
+        return "Contoh: Pindah tabungan ke Bibit / alokasi pendidikan";
+      }
+      return "Contoh: Ambil tabungan dana darurat ke Freespace";
+    }
+    if (isExpenseFromSaving) {
+      return "Contoh: Biaya servis mobil, DP rumah, biaya berobat";
+    }
+    return "Contoh: Belanja sayur, bayar listrik, makan siang";
+  }, [tab, moveMode, isExpenseFromSaving]);
+
+  const applyDefaultsForTab = () => {
+    setSourceAccountId("");
+    setTargetAccountId("");
+    setCategoryId("");
+    setSourceGoalId("");
+    setTargetGoalId("");
   };
 
   const handleTabChange = (nextTab: QuickAddTab) => {
     setTab(nextTab);
-    applyDefaultsForTab(nextTab, moveMode);
+    applyDefaultsForTab();
   };
 
   const handleMoveModeChange = (
     nextMode: "transfer_fs" | "transfer_sv" | "withdraw_sv"
   ) => {
     setMoveMode(nextMode);
-    applyDefaultsForTab("move", nextMode);
+    applyDefaultsForTab();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -565,10 +562,10 @@ function QuickAddModalInner({
   };
 
   const tabItems: { id: QuickAddTab; label: string; icon: React.ElementType }[] = [
-    { id: "expense", label: "Keluar", icon: ArrowUpRight },
-    { id: "income", label: "Masuk", icon: ArrowDownLeft },
-    { id: "saving", label: "Nabung", icon: PiggyBank },
-    { id: "move", label: "Pindah", icon: ArrowLeftRight },
+    { id: "expense", label: "Keluar", icon: MdNorthEast },
+    { id: "income", label: "Masuk", icon: MdSouthWest },
+    { id: "saving", label: "Nabung", icon: MdSavings },
+    { id: "move", label: "Pindah", icon: MdSwapHoriz },
   ];
 
   return (
@@ -587,34 +584,26 @@ function QuickAddModalInner({
           </span>
         </div>
       ) : (
-        <div
-          role="tablist"
-          aria-label="Jenis transaksi"
-          className="grid grid-cols-4 gap-1 rounded-xl bg-[var(--bg-subtle)] p-1 mb-5"
+        <Tabs
+          value={tab}
+          onValueChange={(v) => handleTabChange(v as QuickAddTab)}
+          className="mb-5"
         >
-          {tabItems.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => handleTabChange(item.id)}
-                className={cn(
-                  "flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-medium transition-colors",
-                  active
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
+          <TabsList
+            aria-label="Jenis transaksi"
+            className="grid w-full grid-cols-4 gap-1"
+          >
+            {tabItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <TabsTrigger key={item.id} value={item.id} className="py-2">
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {item.label}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </Tabs>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -661,7 +650,7 @@ function QuickAddModalInner({
             <CurrencyInput
               id="tx-amount"
               required
-              placeholder="150.000"
+              placeholder=""
               value={amount}
               onValueChange={setAmount}
             />
@@ -1191,7 +1180,7 @@ function QuickAddModalInner({
             <Input
               id="tx-desc"
               required
-              placeholder="Contoh: Belanja sayur mingguan"
+              placeholder={descriptionPlaceholder}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
@@ -1245,7 +1234,7 @@ function QuickAddModalInner({
             role="alert"
             className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3 text-xs text-[var(--danger-text)] flex items-start gap-2"
           >
-            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <MdWarningAmber className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               {isInsufficientAccountBalance && selectedSourceAccount ? (
                 <>

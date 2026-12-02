@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Download } from "lucide-react";
+import { MdDownload } from "react-icons/md";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 
@@ -90,7 +90,7 @@ export function InstallPwaButton({ iconOnly = false }: { iconOnly?: boolean }) {
         }
         title="Install NERUTA sebagai aplikasi shortcut di HP/Desktop"
       >
-        <Download className={iconOnly ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden="true" />
+        <MdDownload className={iconOnly ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden="true" />
         {!iconOnly ? <span>Install App</span> : null}
       </Button>
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, FileText } from "lucide-react";
+import { MdArrowBack, MdDescription } from "react-icons/md";
 import { CreatorFooter } from "@/components/layout/creator-footer";
 
 export const metadata: Metadata = {
@@ -48,7 +48,7 @@ export default function TermsOfServicePage() {
             href="/login"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <MdArrowBack className="h-3.5 w-3.5" aria-hidden="true" />
             Kembali ke Halaman Masuk
           </Link>
         </div>
@@ -57,7 +57,7 @@ export default function TermsOfServicePage() {
         <article className="px-6 sm:px-10 py-8 space-y-6 text-sm text-[var(--text-secondary)] leading-relaxed">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-tint)] px-3 py-1 text-xs font-semibold text-[var(--accent-text)]">
-              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              <MdDescription className="h-3.5 w-3.5" aria-hidden="true" />
               Ketentuan Layanan
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">

@@ -8,17 +8,24 @@ export default async function WadahPage() {
   if (!ctx?.household) return null;
 
   const supabase = await createClient();
-  const [{ data: accs }, { data: goals }, { data: balancerCat }] = await Promise.all([
-    supabase.rpc("get_account_balances", { p_household_id: ctx.household.id }),
-    supabase.rpc("get_goal_balances", { p_household_id: ctx.household.id }),
-    supabase
-      .from("categories")
-      .select("id")
-      .eq("household_id", ctx.household.id)
-      .eq("is_system", true)
-      .limit(1)
-      .maybeSingle(),
-  ]);
+  const [{ data: accs }, { data: archivedAccs }, { data: goals }, { data: balancerCat }] =
+    await Promise.all([
+      supabase.rpc("get_account_balances", { p_household_id: ctx.household.id }),
+      supabase
+        .from("accounts")
+        .select("id, name, type, institution_type, color, is_archived")
+        .eq("household_id", ctx.household.id)
+        .eq("is_archived", true)
+        .order("name", { ascending: true }),
+      supabase.rpc("get_goal_balances", { p_household_id: ctx.household.id }),
+      supabase
+        .from("categories")
+        .select("id")
+        .eq("household_id", ctx.household.id)
+        .eq("is_system", true)
+        .limit(1)
+        .maybeSingle(),
+    ]);
 
   const accountList = (accs ?? []) as AccountWithBalance[];
   const goldIds = accountList
@@ -57,6 +64,7 @@ export default async function WadahPage() {
       householdId={ctx.household.id}
       currentMember={ctx.currentMember}
       initialAccounts={accountList}
+      initialArchivedAccounts={(archivedAccs ?? []) as never[]}
       goals={(goals ?? []) as GoalWithBalance[]}
       balancerCategoryId={balancerCat?.id ?? null}
       goldGramsByAccount={goldGramsByAccount}

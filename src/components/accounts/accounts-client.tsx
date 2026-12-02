@@ -1,7 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Archive, CheckCircle2, Pencil, Plus, Scale, Wallet } from "lucide-react";
+import {
+  MdAccountBalanceWallet,
+  MdAdd,
+  MdArchive,
+  MdBalance,
+  MdCheckCircle,
+  MdEdit,
+  MdRestore,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { markLedgerMutated, markPageSynced, needsLedgerSync } from "@/lib/mutation-sync";
 import { formatGrams, formatIDR, getJakartaTodayISO } from "@/lib/utils";
@@ -25,10 +33,28 @@ import type {
   InstitutionType,
 } from "@/types/database";
 
+interface ArchivedAccountItem {
+  id: string;
+  name: string;
+  type: AccountType;
+  institution_type: InstitutionType;
+  color: string;
+  is_archived: boolean;
+}
+
+const INSTITUTION_LABELS: Record<InstitutionType, string> = {
+  bank: "Bank",
+  cash: "Tunai / Dompet",
+  ewallet: "E-Wallet",
+  investment: "Investasi / Reksa Dana",
+  gold: "Emas",
+};
+
 interface AccountsClientProps {
   householdId: string;
   currentMember: HouseholdMember | null;
   initialAccounts: AccountWithBalance[];
+  initialArchivedAccounts?: ArchivedAccountItem[];
   goals: GoalWithBalance[];
   balancerCategoryId: string | null;
   goldGramsByAccount?: Record<string, number>;
@@ -38,13 +64,19 @@ export function AccountsClient({
   householdId,
   currentMember,
   initialAccounts,
+  initialArchivedAccounts = [],
   goals,
   balancerCategoryId,
   goldGramsByAccount = {},
 }: AccountsClientProps) {
   const [accounts, setAccounts] = React.useState<AccountWithBalance[]>(initialAccounts);
+  const [archivedAccounts, setArchivedAccounts] = React.useState<ArchivedAccountItem[]>(
+    initialArchivedAccounts
+  );
   const [realInputs, setRealInputs] = React.useState<Record<string, string>>({});
   const [addOpen, setAddOpen] = React.useState(false);
+  const [archiveOpen, setArchiveOpen] = React.useState(false);
+  const [restoringId, setRestoringId] = React.useState<string | null>(null);
   const [editingAccount, setEditingAccount] = React.useState<AccountWithBalance | null>(null);
 
   const [newName, setNewName] = React.useState("");
@@ -55,11 +87,20 @@ export function AccountsClient({
 
   const reloadAccounts = React.useCallback(async () => {
     const supabase = createClient();
-    const { data } = await supabase.rpc("get_account_balances", {
-      p_household_id: householdId,
-    });
+    const [{ data }, { data: archivedData }] = await Promise.all([
+      supabase.rpc("get_account_balances", {
+        p_household_id: householdId,
+      }),
+      supabase
+        .from("accounts")
+        .select("id, name, type, institution_type, color, is_archived")
+        .eq("household_id", householdId)
+        .eq("is_archived", true)
+        .order("name", { ascending: true }),
+    ]);
     markPageSynced("wadah");
     if (data) setAccounts(data as AccountWithBalance[]);
+    if (archivedData) setArchivedAccounts(archivedData as ArchivedAccountItem[]);
   }, [householdId]);
 
   const [prevInitialAccounts, setPrevInitialAccounts] =
@@ -67,6 +108,14 @@ export function AccountsClient({
   if (prevInitialAccounts !== initialAccounts) {
     setPrevInitialAccounts(initialAccounts);
     setAccounts(initialAccounts);
+  }
+
+  const [prevInitialArchived, setPrevInitialArchived] = React.useState(
+    initialArchivedAccounts
+  );
+  if (prevInitialArchived !== initialArchivedAccounts) {
+    setPrevInitialArchived(initialArchivedAccounts);
+    setArchivedAccounts(initialArchivedAccounts);
   }
 
   const prevSyncedAccountsRef = React.useRef(initialAccounts);
@@ -143,6 +192,16 @@ export function AccountsClient({
     setSaving(false);
     setAddOpen(false);
     setEditingAccount(null);
+    markLedgerMutated();
+    reloadAccounts();
+  };
+
+  const handleRestoreAccount = async (acc: ArchivedAccountItem) => {
+    setRestoringId(acc.id);
+    const supabase = createClient();
+    await supabase.from("accounts").update({ is_archived: false }).eq("id", acc.id);
+    setRestoringId(null);
+    setFeedback(`Wadah "${acc.name}" berhasil diaktifkan kembali.`);
     markLedgerMutated();
     reloadAccounts();
   };
@@ -287,7 +346,7 @@ export function AccountsClient({
                 >
                   <div className="flex items-center justify-between md:justify-start gap-3 min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Wallet
+                      <MdAccountBalanceWallet
                         className="h-4 w-4 text-[var(--accent-text)] shrink-0"
                         aria-hidden="true"
                       />
@@ -318,7 +377,7 @@ export function AccountsClient({
                       <span className="text-xs whitespace-nowrap">
                         {diff === 0 ? (
                           <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-text)]">
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> BALANCE
+                            <MdCheckCircle className="h-3.5 w-3.5" aria-hidden="true" /> BALANCE
                           </span>
                         ) : (
                           <span className="font-semibold text-[var(--expense-text)] tabular-nums">
@@ -344,7 +403,7 @@ export function AccountsClient({
                       onClick={() => handleBalanceAccount(acc)}
                       className="shrink-0"
                     >
-                      <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                      <MdBalance className="h-3.5 w-3.5" aria-hidden="true" />
                       {diff === 0 ? "Catat" : "Balance"}
                     </Button>
                     <button
@@ -354,7 +413,7 @@ export function AccountsClient({
                       title="Ubah / Arsipkan wadah"
                       className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] shrink-0"
                     >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      <MdEdit className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -377,10 +436,26 @@ export function AccountsClient({
             Pantau posisi uang per rekening/dompet dan cocokkan saldo buku dengan saldo asli.
           </p>
         </div>
-        <Button type="button" onClick={openCreateModal}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Tambah Wadah
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setArchiveOpen(true)}
+          >
+            <MdArchive className="h-4 w-4" aria-hidden="true" />
+            Arsip
+            {archivedAccounts.length > 0 ? (
+              <span className="ml-0.5 rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums privacy-keep">
+                {archivedAccounts.length}
+              </span>
+            ) : null}
+          </Button>
+          <Button type="button" size="sm" onClick={openCreateModal}>
+            <MdAdd className="h-4 w-4" aria-hidden="true" />
+            Tambah Wadah
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -491,7 +566,7 @@ export function AccountsClient({
                 onClick={() => handleArchiveAccount(editingAccount)}
                 className="text-[var(--danger-text)] hover:bg-[var(--danger-tint)]"
               >
-                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                <MdArchive className="h-3.5 w-3.5" aria-hidden="true" />
                 Arsipkan
               </Button>
             ) : (
@@ -511,6 +586,55 @@ export function AccountsClient({
             </div>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={archiveOpen}
+        onClose={() => setArchiveOpen(false)}
+        centered
+        title="Arsip Wadah & Saldo"
+        description="Wadah yang diarsipkan disembunyikan dari daftar aktif dan form transaksi, namun riwayat transaksi lamanya tetap tersimpan."
+        className="sm:max-w-lg"
+      >
+        {archivedAccounts.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[var(--border-default)] p-6 text-center text-xs text-[var(--text-muted)]">
+            Belum ada wadah yang diarsipkan.
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--border-default)] rounded-xl border border-[var(--border-default)] overflow-hidden">
+            {archivedAccounts.map((acc) => (
+              <div
+                key={acc.id}
+                className="flex items-center justify-between gap-3 px-3.5 py-3 bg-[var(--bg-surface)]"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-medium text-[var(--text-primary)] truncate privacy-blur">
+                      {acc.name}
+                    </span>
+                    <Badge variant={acc.type === "freespace" ? "income" : "saving"}>
+                      {acc.type === "freespace" ? "Freespace" : "Tabungan"}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {INSTITUTION_LABELS[acc.institution_type] ?? acc.institution_type}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={restoringId === acc.id}
+                  onClick={() => handleRestoreAccount(acc)}
+                  className="shrink-0"
+                >
+                  <MdRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                  {restoringId === acc.id ? "Memulihkan..." : "Aktifkan Lagi"}
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
       </Modal>
     </div>
   );

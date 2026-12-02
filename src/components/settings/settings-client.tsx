@@ -3,15 +3,15 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  Eye,
-  EyeOff,
-  KeyRound,
-  LogOut,
-  Pencil,
-  Shield,
-  Trash2,
-  UserPlus,
-} from "lucide-react";
+  MdDeleteOutline,
+  MdEdit,
+  MdLogout,
+  MdPersonAdd,
+  MdShield,
+  MdVisibility,
+  MdVisibilityOff,
+  MdVpnKey,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { FAMILY_ROLE_LABELS } from "@/lib/utils";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
@@ -299,7 +299,7 @@ export function SettingsClient({
                     </Badge>
                     {m.access_role === "admin" ? (
                       <Badge variant="income" className="gap-1">
-                        <Shield className="h-3 w-3" aria-hidden="true" />
+                        <MdShield className="h-3 w-3" aria-hidden="true" />
                         Admin
                       </Badge>
                     ) : null}
@@ -319,7 +319,7 @@ export function SettingsClient({
                       onClick={() => openEditMember(m)}
                       className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      <MdEdit className="h-3.5 w-3.5" aria-hidden="true" />
                       Edit
                     </Button>
                     {m.id !== currentMember?.id ? (
@@ -330,7 +330,7 @@ export function SettingsClient({
                         onClick={() => handleRevoke(m)}
                         className="text-[var(--danger-text)] hover:bg-[var(--danger-tint)]"
                       >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <MdDeleteOutline className="h-3.5 w-3.5" aria-hidden="true" />
                         Cabut Akses
                       </Button>
                     ) : null}
@@ -346,7 +346,7 @@ export function SettingsClient({
               className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]/60 p-4 space-y-3"
             >
               <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-                <UserPlus className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                <MdPersonAdd className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
                 Daftarkan Anggota Baru
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -431,7 +431,7 @@ export function SettingsClient({
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                <MdVpnKey className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
                 Kunci Privasi Rumah Tangga (Enkripsi E2EE)
               </CardTitle>
               <Badge variant={hasKey ? "income" : "neutral"}>
@@ -478,9 +478,9 @@ export function SettingsClient({
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
                 >
                   {showE2eeInput ? (
-                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    <MdVisibilityOff className="h-4 w-4" aria-hidden="true" />
                   ) : (
-                    <Eye className="h-4 w-4" aria-hidden="true" />
+                    <MdVisibility className="h-4 w-4" aria-hidden="true" />
                   )}
                 </button>
               </div>
@@ -524,7 +524,7 @@ export function SettingsClient({
             }}
             className="text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-tint)]"
           >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <MdLogout className="h-4 w-4" aria-hidden="true" />
             Keluar Akun
           </Button>
         </CardContent>

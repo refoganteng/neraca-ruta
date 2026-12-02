@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, KeyRound, LogOut, ShieldCheck } from "lucide-react";
+import {
+  MdLogout,
+  MdVerifiedUser,
+  MdVisibility,
+  MdVisibilityOff,
+  MdVpnKey,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
 import { Modal } from "@/components/ui/modal";
@@ -69,7 +75,7 @@ export function FamilyKeyPromptModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="rounded-xl border border-[var(--accent-solid)]/30 bg-[var(--accent-tint)]/60 p-3.5 text-xs text-[var(--text-secondary)] leading-relaxed flex items-start gap-2.5">
-          <ShieldCheck
+          <MdVerifiedUser
             className="h-4 w-4 text-[var(--accent-text)] shrink-0 mt-0.5"
             aria-hidden="true"
           />
@@ -111,9 +117,9 @@ export function FamilyKeyPromptModal({
               className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors"
             >
               {showKey ? (
-                <EyeOff className="h-4 w-4" aria-hidden="true" />
+                <MdVisibilityOff className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <Eye className="h-4 w-4" aria-hidden="true" />
+                <MdVisibility className="h-4 w-4" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -137,7 +143,7 @@ export function FamilyKeyPromptModal({
             disabled={signingOut}
             className="w-full sm:w-auto text-[var(--text-muted)] hover:text-[var(--danger-text)]"
           >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            <MdLogout className="h-3.5 w-3.5" aria-hidden="true" />
             {signingOut ? "Keluar..." : "Keluar Akun"}
           </Button>
           <Button
@@ -145,7 +151,7 @@ export function FamilyKeyPromptModal({
             disabled={signingOut || input.trim().length < 4}
             className="w-full sm:w-auto"
           >
-            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            <MdVpnKey className="h-4 w-4" aria-hidden="true" />
             Simpan & Buka NERUTA
           </Button>
         </div>

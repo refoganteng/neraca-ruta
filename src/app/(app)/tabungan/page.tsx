@@ -12,18 +12,29 @@ export default async function TabunganPage() {
   if (!ctx?.household) return null;
 
   const supabase = await createClient();
-  const [{ data: goals }, { data: matrix }, { data: accs }, { data: cats }] =
-    await Promise.all([
-      supabase.rpc("get_goal_balances", { p_household_id: ctx.household.id }),
-      supabase.rpc("get_goal_account_matrix", { p_household_id: ctx.household.id }),
-      supabase.rpc("get_account_balances", { p_household_id: ctx.household.id }),
-      supabase
-        .from("categories")
-        .select("id, name, type, monthly_budget, is_system")
-        .eq("household_id", ctx.household.id)
-        .eq("is_archived", false)
-        .order("name", { ascending: true }),
-    ]);
+  const [
+    { data: goals },
+    { data: archivedGoals },
+    { data: matrix },
+    { data: accs },
+    { data: cats },
+  ] = await Promise.all([
+    supabase.rpc("get_goal_balances", { p_household_id: ctx.household.id }),
+    supabase
+      .from("saving_goals")
+      .select("id, name, target_amount, monthly_target, is_archived")
+      .eq("household_id", ctx.household.id)
+      .eq("is_archived", true)
+      .order("name", { ascending: true }),
+    supabase.rpc("get_goal_account_matrix", { p_household_id: ctx.household.id }),
+    supabase.rpc("get_account_balances", { p_household_id: ctx.household.id }),
+    supabase
+      .from("categories")
+      .select("id, name, type, monthly_budget, is_system")
+      .eq("household_id", ctx.household.id)
+      .eq("is_archived", false)
+      .order("name", { ascending: true }),
+  ]);
 
   const accountList = (accs ?? []) as AccountWithBalance[];
   const goldIds = accountList
@@ -60,6 +71,7 @@ export default async function TabunganPage() {
       currentMember={ctx.currentMember}
       members={ctx.members}
       initialGoals={(goals ?? []) as GoalWithBalance[]}
+      initialArchivedGoals={(archivedGoals ?? []) as never[]}
       initialMatrix={(matrix ?? []) as never[]}
       accounts={accountList}
       categories={(cats ?? []) as CategoryItem[]}

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { BookOpen, FileDown } from "lucide-react";
+import { MdFileDownload, MdMenuBook } from "react-icons/md";
 import { Button } from "@/components/ui/button";
 import { downloadNerutaGuidePdf } from "@/lib/guide-pdf";
 
@@ -39,9 +39,9 @@ export function DownloadGuideButton({
       className={className}
     >
       {busy ? (
-        <BookOpen className="h-4 w-4 animate-pulse shrink-0" aria-hidden="true" />
+        <MdMenuBook className="h-4 w-4 animate-pulse shrink-0" aria-hidden="true" />
       ) : (
-        <FileDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <MdFileDownload className="h-4 w-4 shrink-0" aria-hidden="true" />
       )}
       <span>{busy ? "Menyiapkan PDF..." : label}</span>
     </Button>

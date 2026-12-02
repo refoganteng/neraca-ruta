@@ -4,19 +4,18 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
-  ArrowDownLeft,
-  ArrowLeftRight,
-  ArrowUpRight,
-  CheckCircle2,
-  LayoutGrid,
-  PiggyBank,
-} from "lucide-react";
+  MdCheckCircle,
+  MdDashboard,
+  MdNorthEast,
+  MdSavings,
+  MdSouthWest,
+  MdSwapHoriz,
+  MdWarningAmber,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { markLedgerMutated } from "@/lib/mutation-sync";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
 import {
-  cn,
   FAMILY_ROLE_LABELS,
   formatIDR,
   getJakartaTodayISO,
@@ -25,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/primitives";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   ShadcnSelect,
@@ -108,11 +108,9 @@ export function QuickEntryClient({
   const [goldGrams, setGoldGrams] = React.useState("");
   const [categoryId, setCategoryId] = React.useState("");
   const [sourceAccountId, setSourceAccountId] = React.useState("");
-  const [targetAccountId, setTargetAccountId] = React.useState(
-    freespaceAccounts[0]?.id ?? ""
-  );
-  const [sourceGoalId, setSourceGoalId] = React.useState(goals[0]?.id ?? "");
-  const [targetGoalId, setTargetGoalId] = React.useState(goals[0]?.id ?? "");
+  const [targetAccountId, setTargetAccountId] = React.useState("");
+  const [sourceGoalId, setSourceGoalId] = React.useState("");
+  const [targetGoalId, setTargetGoalId] = React.useState("");
   const [usageStatus, setUsageStatus] = React.useState<SavingUsageStatus>("habis_pakai");
   const [actorValue, setActorValue] = React.useState<string>(
     currentMember?.id ?? "bersama"
@@ -176,34 +174,34 @@ export function QuickEntryClient({
       ? parsedNumericAmount - availableSourceGoalBalance
       : 0;
 
-  const applyDefaults = (
-    nextTab: QuickTab,
-    nextMove: "transfer_fs" | "transfer_sv" | "withdraw_sv" = moveMode
-  ) => {
-    if (nextTab === "expense") {
-      setSourceAccountId("");
-      setCategoryId("");
-      setSourceGoalId(goals[0]?.id ?? "");
-    } else if (nextTab === "income") {
-      setTargetAccountId(freespaceAccounts[0]?.id ?? "");
-      setCategoryId("");
-    } else if (nextTab === "saving") {
-      setSourceAccountId("");
-      setTargetAccountId(savingAccounts[0]?.id ?? "");
-      setTargetGoalId(goals[0]?.id ?? "");
-    } else if (nextTab === "move") {
-      setSourceAccountId("");
-      if (nextMove === "transfer_fs") {
-        setTargetAccountId(freespaceAccounts[1]?.id ?? freespaceAccounts[0]?.id ?? "");
-      } else if (nextMove === "transfer_sv") {
-        setTargetAccountId(savingAccounts[1]?.id ?? savingAccounts[0]?.id ?? "");
-        setSourceGoalId(goals[0]?.id ?? "");
-        setTargetGoalId(goals[0]?.id ?? "");
-      } else {
-        setSourceGoalId(goals[0]?.id ?? "");
-        setTargetAccountId(freespaceAccounts[0]?.id ?? "");
-      }
+  const descriptionPlaceholder = React.useMemo(() => {
+    if (tab === "income") {
+      return "Contoh: Gaji bulanan, bonus proyek, hasil usaha";
     }
+    if (tab === "saving") {
+      return "Contoh: Nabung dana darurat, beli emas, investasi";
+    }
+    if (tab === "move") {
+      if (moveMode === "transfer_fs") {
+        return "Contoh: Pindah dana BCA ke GoPay / tarik tunai";
+      }
+      if (moveMode === "transfer_sv") {
+        return "Contoh: Pindah tabungan ke Bibit / alokasi pendidikan";
+      }
+      return "Contoh: Ambil tabungan dana darurat ke Freespace";
+    }
+    if (isExpenseFromSaving) {
+      return "Contoh: Biaya servis mobil, DP rumah, biaya berobat";
+    }
+    return "Contoh: Belanja sayur, bayar listrik, makan siang";
+  }, [tab, moveMode, isExpenseFromSaving]);
+
+  const applyDefaults = () => {
+    setSourceAccountId("");
+    setTargetAccountId("");
+    setCategoryId("");
+    setSourceGoalId("");
+    setTargetGoalId("");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -373,7 +371,10 @@ export function QuickEntryClient({
       setDescription("");
       setGoldGrams("");
       setSourceAccountId("");
+      setTargetAccountId("");
       setCategoryId("");
+      setSourceGoalId("");
+      setTargetGoalId("");
       setSuccessMsg(`Tersimpan: ${description.trim()} (${formatIDR(numericAmount)})`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan transaksi.");
@@ -383,10 +384,10 @@ export function QuickEntryClient({
   };
 
   const tabs: { id: QuickTab; label: string; icon: React.ElementType }[] = [
-    { id: "expense", label: "Keluar", icon: ArrowUpRight },
-    { id: "income", label: "Masuk", icon: ArrowDownLeft },
-    { id: "saving", label: "Nabung", icon: PiggyBank },
-    { id: "move", label: "Pindah", icon: ArrowLeftRight },
+    { id: "expense", label: "Keluar", icon: MdNorthEast },
+    { id: "income", label: "Masuk", icon: MdSouthWest },
+    { id: "saving", label: "Nabung", icon: MdSavings },
+    { id: "move", label: "Pindah", icon: MdSwapHoriz },
   ];
 
   return (
@@ -436,38 +437,30 @@ export function QuickEntryClient({
       {/* Inline Quick Transaction Form */}
       <Card>
         <CardContent className="p-4 sm:p-5 space-y-4">
-          <div
-            role="tablist"
-            aria-label="Jenis transaksi cepat"
-            className="grid grid-cols-4 gap-1 rounded-xl bg-[var(--bg-subtle)] p-1"
+          <Tabs
+            value={tab}
+            onValueChange={(v) => {
+              const next = v as QuickTab;
+              setTab(next);
+              applyDefaults();
+              setSuccessMsg(null);
+            }}
           >
-            {tabs.map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setTab(item.id);
-                    applyDefaults(item.id, moveMode);
-                    setSuccessMsg(null);
-                  }}
-                  className={cn(
-                    "flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium transition-colors",
-                    active
-                      ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                      : "text-[var(--text-secondary)]"
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
+            <TabsList
+              aria-label="Jenis transaksi cepat"
+              className="grid w-full grid-cols-4 gap-1"
+            >
+              {tabs.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <TabsTrigger key={item.id} value={item.id} className="gap-1 py-2">
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {item.label}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </Tabs>
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {tab === "move" ? (
@@ -478,7 +471,7 @@ export function QuickEntryClient({
                   onValueChange={(v) => {
                     const next = v as "transfer_fs" | "transfer_sv" | "withdraw_sv";
                     setMoveMode(next);
-                    applyDefaults("move", next);
+                    applyDefaults();
                   }}
                 >
                   <SelectTrigger>
@@ -505,7 +498,7 @@ export function QuickEntryClient({
                 <CurrencyInput
                   id="q-amount"
                   required
-                  placeholder="50.000"
+                  placeholder=""
                   value={amount}
                   onValueChange={setAmount}
                 />
@@ -532,7 +525,7 @@ export function QuickEntryClient({
                       onValueChange={setSourceAccountId}
                     >
                       <SelectTrigger>
-                        <SelectValue />
+                        <SelectValue placeholder="Pilih sumber dana" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
@@ -579,7 +572,7 @@ export function QuickEntryClient({
                         onValueChange={setSourceGoalId}
                       >
                         <SelectTrigger>
-                          <SelectValue />
+                          <SelectValue placeholder="Pilih alokasi" />
                         </SelectTrigger>
                         <SelectContent>
                           {goals.map((g) => (
@@ -619,7 +612,7 @@ export function QuickEntryClient({
                     onValueChange={setTargetAccountId}
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih wadah tujuan" />
                     </SelectTrigger>
                     <SelectContent>
                       {freespaceAccounts.map((a) => (
@@ -656,7 +649,7 @@ export function QuickEntryClient({
                     onValueChange={setSourceAccountId}
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih sumber dana" />
                     </SelectTrigger>
                     <SelectContent>
                       {freespaceAccounts.map((a) => (
@@ -674,7 +667,7 @@ export function QuickEntryClient({
                     onValueChange={setTargetAccountId}
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih wadah tabungan" />
                     </SelectTrigger>
                     <SelectContent>
                       {savingAccounts.map((a) => (
@@ -689,7 +682,7 @@ export function QuickEntryClient({
                   <Label>Alokasi</Label>
                   <ShadcnSelect value={targetGoalId} onValueChange={setTargetGoalId}>
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih alokasi" />
                     </SelectTrigger>
                     <SelectContent>
                       {goals.map((g) => (
@@ -713,7 +706,7 @@ export function QuickEntryClient({
                       onValueChange={setSourceAccountId}
                     >
                       <SelectTrigger>
-                        <SelectValue />
+                        <SelectValue placeholder="Pilih sumber dana" />
                       </SelectTrigger>
                       <SelectContent>
                         {freespaceAccounts.map((a) => (
@@ -739,7 +732,7 @@ export function QuickEntryClient({
                       onValueChange={setTargetAccountId}
                     >
                       <SelectTrigger>
-                        <SelectValue />
+                        <SelectValue placeholder="Pilih wadah tujuan" />
                       </SelectTrigger>
                       <SelectContent>
                         {freespaceAccounts.map((a) => (
@@ -772,7 +765,7 @@ export function QuickEntryClient({
                         onValueChange={setSourceAccountId}
                       >
                         <SelectTrigger>
-                          <SelectValue />
+                          <SelectValue placeholder="Pilih wadah tabungan" />
                         </SelectTrigger>
                         <SelectContent>
                           {savingAccounts.map((a) => (
@@ -795,7 +788,7 @@ export function QuickEntryClient({
                       <Label>Alokasi Asal</Label>
                       <ShadcnSelect value={sourceGoalId} onValueChange={setSourceGoalId}>
                         <SelectTrigger>
-                          <SelectValue />
+                          <SelectValue placeholder="Pilih alokasi asal" />
                         </SelectTrigger>
                         <SelectContent>
                           {goals.map((g) => (
@@ -826,7 +819,7 @@ export function QuickEntryClient({
                         onValueChange={setTargetAccountId}
                       >
                         <SelectTrigger>
-                          <SelectValue />
+                          <SelectValue placeholder="Pilih wadah tujuan" />
                         </SelectTrigger>
                         <SelectContent>
                           {savingAccounts.map((a) => (
@@ -849,7 +842,7 @@ export function QuickEntryClient({
                       <Label>Alokasi Tujuan</Label>
                       <ShadcnSelect value={targetGoalId} onValueChange={setTargetGoalId}>
                         <SelectTrigger>
-                          <SelectValue />
+                          <SelectValue placeholder="Pilih alokasi tujuan" />
                         </SelectTrigger>
                         <SelectContent>
                           {goals.map((g) => (
@@ -883,7 +876,7 @@ export function QuickEntryClient({
                         onValueChange={setSourceAccountId}
                       >
                         <SelectTrigger>
-                          <SelectValue />
+                          <SelectValue placeholder="Pilih wadah tabungan" />
                         </SelectTrigger>
                         <SelectContent>
                           {savingAccounts.map((a) => (
@@ -906,7 +899,7 @@ export function QuickEntryClient({
                       <Label>Alokasi Asal</Label>
                       <ShadcnSelect value={sourceGoalId} onValueChange={setSourceGoalId}>
                         <SelectTrigger>
-                          <SelectValue />
+                          <SelectValue placeholder="Pilih alokasi asal" />
                         </SelectTrigger>
                         <SelectContent>
                           {goals.map((g) => (
@@ -937,7 +930,7 @@ export function QuickEntryClient({
                         onValueChange={setTargetAccountId}
                       >
                         <SelectTrigger>
-                          <SelectValue />
+                          <SelectValue placeholder="Pilih wadah Freespace" />
                         </SelectTrigger>
                         <SelectContent>
                           {freespaceAccounts.map((a) => (
@@ -967,7 +960,7 @@ export function QuickEntryClient({
                 <Input
                   id="q-desc"
                   required
-                  placeholder="Contoh: Beli galon / makan siang"
+                  placeholder={descriptionPlaceholder}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
@@ -1007,7 +1000,7 @@ export function QuickEntryClient({
 
             {successMsg ? (
               <div className="rounded-xl border border-[var(--accent-fill)]/40 bg-[var(--accent-tint)] p-3 text-xs text-[var(--accent-text)] font-medium flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <MdCheckCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{successMsg}</span>
               </div>
             ) : null}
@@ -1017,7 +1010,7 @@ export function QuickEntryClient({
                 role="alert"
                 className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3 text-xs text-[var(--danger-text)] flex items-start gap-2"
               >
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <MdWarningAmber className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
                   {isInsufficientAccountBalance && selectedSourceAccount ? (
                     <>
@@ -1074,7 +1067,7 @@ export function QuickEntryClient({
       {/* Bottom CTA: Buka Dashboard Lengkap */}
       <Link href="/" className="block">
         <Button type="button" variant="outline" size="lg" className="w-full">
-          <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+          <MdDashboard className="h-4 w-4" aria-hidden="true" />
           Buka Dashboard Lengkap
         </Button>
       </Link>

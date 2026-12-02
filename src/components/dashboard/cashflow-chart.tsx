@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { Check } from "lucide-react";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -17,6 +16,7 @@ import {
 import { Chart } from "react-chartjs-2";
 import { cn, formatIDR } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { MonthlySeriesPoint } from "@/types/database";
 
 ChartJS.register(
@@ -39,7 +39,7 @@ interface SeriesMeta {
   comboBarDark: string;
   comboLineLight: string;
   comboLineDark: string;
-  swatchClass: string;
+  checkboxCheckedClass: string;
   getValue: (s: MonthlySeriesPoint) => number;
 }
 
@@ -53,7 +53,8 @@ const SERIES_META: SeriesMeta[] = [
     comboBarDark: "rgba(132, 204, 22, 0.32)",
     comboLineLight: "#3F6212",
     comboLineDark: "#BEF264",
-    swatchClass: "bg-[var(--accent-fill)]",
+    checkboxCheckedClass:
+      "data-[state=checked]:bg-[#7CB518] dark:data-[state=checked]:bg-[#84CC16] data-[state=checked]:border-transparent",
     getValue: (s) => s.income,
   },
   {
@@ -65,7 +66,8 @@ const SERIES_META: SeriesMeta[] = [
     comboBarDark: "rgba(250, 204, 21, 0.32)",
     comboLineLight: "#A16207",
     comboLineDark: "#FDE047",
-    swatchClass: "bg-[var(--saving-fill)]",
+    checkboxCheckedClass:
+      "data-[state=checked]:bg-[#EAB308] dark:data-[state=checked]:bg-[#FACC15] data-[state=checked]:border-transparent",
     getValue: (s) => s.saving,
   },
   {
@@ -77,7 +79,8 @@ const SERIES_META: SeriesMeta[] = [
     comboBarDark: "rgba(240, 138, 85, 0.32)",
     comboLineLight: "#9A3412",
     comboLineDark: "#FDBA74",
-    swatchClass: "bg-[var(--expense-fill)]",
+    checkboxCheckedClass:
+      "data-[state=checked]:bg-[#E07A47] dark:data-[state=checked]:bg-[#F08A55] data-[state=checked]:border-transparent",
     getValue: (s) => s.expense,
   },
 ];
@@ -403,18 +406,16 @@ export function CashflowChart({ series }: CashflowChartProps) {
 
   return (
     <div className="space-y-3">
-      {/* Interactive Checkable Legend */}
+      {/* Interactive Checkable Legend (shadcn Checkbox) */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {SERIES_META.map((m) => {
           const checked = selected.includes(m.key);
           const isOnlyChecked = checked && selected.length === 1;
+          const checkboxId = `cashflow-legend-${m.key}`;
           return (
-            <button
+            <label
               key={m.key}
-              type="button"
-              role="checkbox"
-              aria-checked={checked}
-              onClick={() => toggleSeries(m.key)}
+              htmlFor={checkboxId}
               title={
                 isOnlyChecked
                   ? "Minimal 1 grafik harus aktif"
@@ -423,29 +424,22 @@ export function CashflowChart({ series }: CashflowChartProps) {
                     : `Tampilkan ${m.label}`
               }
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-all select-none",
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-all select-none",
                 checked
                   ? "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs"
                   : "border-transparent bg-[var(--bg-subtle)]/60 text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
               )}
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "inline-flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border transition-colors",
-                  checked
-                    ? cn(m.swatchClass, "border-transparent text-white")
-                    : "border-[var(--text-muted)]/50 bg-transparent"
-                )}
-              >
-                {checked ? (
-                  <Check className="h-2.5 w-2.5 stroke-[3]" />
-                ) : null}
-              </span>
+              <Checkbox
+                id={checkboxId}
+                checked={checked}
+                onCheckedChange={() => toggleSeries(m.key)}
+                className={cn("h-3.5 w-3.5", m.checkboxCheckedClass)}
+              />
               <span className={cn(!checked && "line-through opacity-75")}>
                 {m.label}
               </span>
-            </button>
+            </label>
           );
         })}
       </div>

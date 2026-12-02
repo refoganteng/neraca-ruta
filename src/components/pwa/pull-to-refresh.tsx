@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { RefreshCw } from "lucide-react";
+import { MdRefresh } from "react-icons/md";
 import { cn } from "@/lib/utils";
 
 const THRESHOLD = 58;
@@ -136,7 +136,7 @@ export function PullToRefresh() {
             : "border-[var(--border-default)] bg-[var(--bg-surface)]/95 text-[var(--text-secondary)]"
         )}
       >
-        <RefreshCw
+        <MdRefresh
           className={cn("h-3.5 w-3.5 shrink-0", refreshing && "animate-spin")}
           style={
             !refreshing

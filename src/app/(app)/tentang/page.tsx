@@ -1,11 +1,11 @@
 import Link from "next/link";
 import {
-  ArrowUpRight,
-  BookOpen,
-  FileText,
-  Globe,
-  ShieldCheck,
-} from "lucide-react";
+  MdDescription,
+  MdMenuBook,
+  MdNorthEast,
+  MdPublic,
+  MdVerifiedUser,
+} from "react-icons/md";
 import { Card, CardContent } from "@/components/ui/card";
 import { DownloadGuideButton } from "@/components/guide/download-guide-button";
 
@@ -63,7 +63,7 @@ export default function TentangPage() {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 font-medium text-[var(--accent-text)] hover:underline"
               >
-                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                <MdPublic className="h-3.5 w-3.5" aria-hidden="true" />
                 revonando.my.id
               </a>
               <span className="text-[var(--text-muted)]">•</span>
@@ -128,7 +128,7 @@ export default function TentangPage() {
           <CardContent className="p-5 h-full flex flex-col justify-between gap-4">
             <div className="space-y-1.5">
               <div className="h-9 w-9 rounded-xl bg-[#365314] dark:bg-[#84CC16] text-white dark:text-[#161916] flex items-center justify-center">
-                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                <MdMenuBook className="h-4 w-4" aria-hidden="true" />
               </div>
               <h3 className="font-display text-sm font-bold text-[#161916] dark:text-[#F2F5F0]">
                 Panduan Pengguna Lengkap (PDF)
@@ -153,7 +153,7 @@ export default function TentangPage() {
             <CardContent className="p-5 flex items-start justify-between gap-3">
               <div className="space-y-1.5">
                 <div className="h-9 w-9 rounded-xl bg-[var(--accent-tint)] text-[var(--accent-text)] flex items-center justify-center">
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  <MdVerifiedUser className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
                   Kebijakan Privasi
@@ -163,7 +163,7 @@ export default function TentangPage() {
                   RLS, dan enkripsi End-to-End (E2EE) privasi rumah tangga.
                 </p>
               </div>
-              <ArrowUpRight
+              <MdNorthEast
                 className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-text)] shrink-0 mt-1 transition-colors"
                 aria-hidden="true"
               />
@@ -176,7 +176,7 @@ export default function TentangPage() {
             <CardContent className="p-5 flex items-start justify-between gap-3">
               <div className="space-y-1.5">
                 <div className="h-9 w-9 rounded-xl bg-[var(--saving-tint)] text-[var(--saving-text)] flex items-center justify-center">
-                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  <MdDescription className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
                   Ketentuan Layanan
@@ -186,7 +186,7 @@ export default function TentangPage() {
                   batasan tanggung jawab layanan NERUTA.
                 </p>
               </div>
-              <ArrowUpRight
+              <MdNorthEast
                 className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-text)] shrink-0 mt-1 transition-colors"
                 aria-hidden="true"
               />

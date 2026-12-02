@@ -4,28 +4,28 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ArrowLeftRight,
-  Bell,
-  BellRing,
-  CalendarClock,
-  ChevronRight,
-  FileDown,
-  Info,
-  LayoutGrid,
-  LogOut,
-  Menu,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PiggyBank,
-  Plus,
-  Settings,
-  SlidersHorizontal,
-  Sun,
-  Users,
-  Wallet,
-  X,
-} from "lucide-react";
+  MdAccountBalanceWallet,
+  MdAdd,
+  MdChevronRight,
+  MdClose,
+  MdDarkMode,
+  MdDashboard,
+  MdEventRepeat,
+  MdFileDownload,
+  MdGroup,
+  MdInfoOutline,
+  MdLastPage,
+  MdLightMode,
+  MdLogout,
+  MdMenu,
+  MdMenuOpen,
+  MdNotifications,
+  MdNotificationsActive,
+  MdSavings,
+  MdSettings,
+  MdSwapHoriz,
+  MdTune,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { cn, FAMILY_ROLE_LABELS, formatIDR } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -80,14 +80,14 @@ interface AppShellProps {
 }
 
 const NAV_ITEMS = [
-  { href: "/", label: "Dashboard", icon: LayoutGrid },
-  { href: "/transaksi", label: "Transaksi", icon: ArrowLeftRight },
-  { href: "/terjadwal", label: "Terjadwal", icon: CalendarClock },
-  { href: "/wadah", label: "Wadah & Saldo", icon: Wallet },
-  { href: "/tabungan", label: "Tabungan", icon: PiggyBank },
-  { href: "/budget", label: "Budget", icon: SlidersHorizontal },
-  { href: "/laporan", label: "Laporan", icon: FileDown },
-  { href: "/pengaturan", label: "Pengaturan", icon: Settings },
+  { href: "/", label: "Dashboard", icon: MdDashboard },
+  { href: "/transaksi", label: "Transaksi", icon: MdSwapHoriz },
+  { href: "/terjadwal", label: "Terjadwal", icon: MdEventRepeat },
+  { href: "/wadah", label: "Wadah & Saldo", icon: MdAccountBalanceWallet },
+  { href: "/tabungan", label: "Tabungan", icon: MdSavings },
+  { href: "/budget", label: "Budget", icon: MdTune },
+  { href: "/laporan", label: "Laporan", icon: MdFileDownload },
+  { href: "/pengaturan", label: "Pengaturan", icon: MdSettings },
 ];
 
 export function AppShell(props: AppShellProps) {
@@ -140,7 +140,7 @@ function AppShellInner({
       isSuperAdmin
         ? [
             ...NAV_ITEMS,
-            { href: "/manajemen-user", label: "Manajemen User", icon: Users },
+            { href: "/manajemen-user", label: "Manajemen User", icon: MdGroup },
           ]
         : NAV_ITEMS,
     [isSuperAdmin]
@@ -305,7 +305,7 @@ function AppShellInner({
               )}
               title={collapsed ? "Reminder" : undefined}
             >
-              <Bell className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              <MdNotifications className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
               {!collapsed ? (
                 <span className="flex items-center gap-2 truncate">
                   <span className="truncate">Reminder</span>
@@ -331,7 +331,7 @@ function AppShellInner({
                 title="Tampilkan popup reminder"
                 className="mr-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--saving-text)] hover:bg-[var(--saving-fill)]/20 transition-colors"
               >
-                <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                <MdNotificationsActive className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : null}
           </div>
@@ -345,7 +345,7 @@ function AppShellInner({
                 <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-text)]">
                   Freespace
                 </span>
-                <Wallet
+                <MdAccountBalanceWallet
                   className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"
                   aria-hidden="true"
                 />
@@ -384,7 +384,7 @@ function AppShellInner({
             )}
             title={collapsed ? "Tentang NERUTA" : undefined}
           >
-            <Info className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            <MdInfoOutline className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
             {!collapsed ? <span>Tentang NERUTA</span> : null}
           </Link>
         </div>
@@ -405,7 +405,7 @@ function AppShellInner({
               title="Menu"
               className="lg:hidden relative h-9 w-9 shrink-0 rounded-xl active:scale-95 transition-transform"
             >
-              <Menu className="h-5 w-5" aria-hidden="true" />
+              <MdMenu className="h-5 w-5" aria-hidden="true" />
               {pendingAccessCount > 0 || dueCount > 0 ? (
                 <span
                   aria-hidden="true"
@@ -429,9 +429,9 @@ function AppShellInner({
               className="hidden lg:inline-flex h-9 w-9 shrink-0"
             >
               {collapsed ? (
-                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+                <MdLastPage className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+                <MdMenuOpen className="h-4 w-4" aria-hidden="true" />
               )}
             </Button>
 
@@ -458,7 +458,7 @@ function AppShellInner({
                   {household.name}
                 </span>
               </Link>
-              <ChevronRight
+              <MdChevronRight
                 className="hidden lg:block h-4 w-4 text-[var(--text-muted)] shrink-0"
                 aria-hidden="true"
               />
@@ -497,9 +497,9 @@ function AppShellInner({
               className="h-9 w-9 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
               {theme === "dark" ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
+                <MdLightMode className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
+                <MdDarkMode className="h-4 w-4" aria-hidden="true" />
               )}
             </Button>
 
@@ -562,7 +562,7 @@ function AppShellInner({
                 aria-label="Keluar akun"
                 title="Keluar"
               >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <MdLogout className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -625,7 +625,7 @@ function AppShellInner({
               mobileQuickOpen && "ring-[var(--accent-tint)]"
             )}
           >
-            <Plus className="h-6 w-6 stroke-[2.5]" aria-hidden="true" />
+            <MdAdd className="h-6 w-6" aria-hidden="true" />
           </button>
           <span
             className={cn(
@@ -705,7 +705,7 @@ function AppShellInner({
                 aria-label="Tutup menu"
                 className="h-8 w-8 shrink-0"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                <MdClose className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
 
@@ -759,7 +759,7 @@ function AppShellInner({
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex-1 min-w-0 flex items-center gap-2.5 px-3 py-2.5 text-sm font-semibold"
                 >
-                  <Bell className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                  <MdNotifications className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
                   <span className="flex items-center gap-2 truncate">
                     <span className="truncate">Reminder</span>
                     {dueCount > 0 ? (
@@ -778,7 +778,7 @@ function AppShellInner({
                   aria-label="Tampilkan popup reminder"
                   className="mr-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--saving-text)] hover:bg-[var(--saving-fill)]/20"
                 >
-                  <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                  <MdNotificationsActive className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
 
@@ -793,7 +793,7 @@ function AppShellInner({
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-text)]">
                       Freespace
                     </span>
-                    <Wallet
+                    <MdAccountBalanceWallet
                       className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"
                       aria-hidden="true"
                     />
@@ -835,7 +835,7 @@ function AppShellInner({
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                 )}
               >
-                <Info className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                <MdInfoOutline className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
                 <span>Tentang NERUTA</span>
               </Link>
               <button
@@ -846,7 +846,7 @@ function AppShellInner({
                 }}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-[var(--danger-text)] hover:bg-[var(--danger-tint)] transition-colors"
               >
-                <LogOut className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                <MdLogout className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
                 <span>Keluar Akun</span>
               </button>
             </div>

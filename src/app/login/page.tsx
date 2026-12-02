@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Home, Moon, Sun } from "lucide-react";
+import { MdDarkMode, MdHome, MdLightMode } from "react-icons/md";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/primitives";
@@ -97,9 +97,9 @@ export default function LoginPage() {
             title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
           >
             {theme === "dark" ? (
-              <Sun className="h-4 w-4" aria-hidden="true" />
+              <MdLightMode className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <Moon className="h-4 w-4" aria-hidden="true" />
+              <MdDarkMode className="h-4 w-4" aria-hidden="true" />
             )}
           </Button>
         </div>
@@ -129,7 +129,7 @@ export default function LoginPage() {
                 variant="income"
                 className="gap-1.5 px-3 py-1 text-xs font-medium"
               >
-                <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <MdHome className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   Digunakan oleh{" "}
                   <strong className="font-bold tabular-nums privacy-keep">

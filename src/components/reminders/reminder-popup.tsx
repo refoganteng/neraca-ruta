@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, BellRing, CalendarClock, CheckCircle2 } from "lucide-react";
+import { MdArrowForward, MdCheckCircle, MdEventRepeat, MdNotificationsActive } from "react-icons/md";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { formatDaysSummary } from "@/lib/reminders";
@@ -61,7 +61,7 @@ export function ReminderPopup() {
               >
                 <div className="flex items-start gap-2.5">
                   <div className="h-8 w-8 rounded-lg bg-[var(--saving-fill)]/20 text-[var(--saving-text)] flex items-center justify-center shrink-0 mt-0.5">
-                    <BellRing className="h-4 w-4" aria-hidden="true" />
+                    <MdNotificationsActive className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-[var(--text-primary)]">
@@ -73,7 +73,7 @@ export function ReminderPopup() {
                       </p>
                     ) : null}
                     <p className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] mt-1.5">
-                      <CalendarClock className="h-3 w-3" aria-hidden="true" />
+                      <MdEventRepeat className="h-3 w-3" aria-hidden="true" />
                       {formatDaysSummary(item.days)}
                     </p>
                   </div>
@@ -87,7 +87,7 @@ export function ReminderPopup() {
                       className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-solid)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition-opacity"
                     >
                       {item.action_label || "Buka Halaman"}
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      <MdArrowForward className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   </div>
                 ) : null}
@@ -105,7 +105,7 @@ export function ReminderPopup() {
             Atur Reminder
           </Link>
           <Button type="button" variant="outline" size="sm" onClick={handleClose}>
-            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <MdCheckCircle className="h-3.5 w-3.5" aria-hidden="true" />
             {isDueMode ? "Sudah Dicek Hari Ini" : "Tutup"}
           </Button>
         </div>

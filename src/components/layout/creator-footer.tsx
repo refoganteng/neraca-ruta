@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Globe } from "lucide-react";
+import { MdPublic } from "react-icons/md";
 import { cn } from "@/lib/utils";
 
 interface CreatorFooterProps {
@@ -30,7 +30,7 @@ export function CreatorFooter({ className }: CreatorFooterProps) {
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
         >
-          <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+          <MdPublic className="h-3.5 w-3.5" aria-hidden="true" />
           <span>revonando.my.id</span>
         </a>
 

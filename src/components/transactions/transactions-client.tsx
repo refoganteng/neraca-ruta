@@ -3,16 +3,16 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Pencil,
-  PiggyBank,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+  MdAdd,
+  MdChevronLeft,
+  MdChevronRight,
+  MdDeleteOutline,
+  MdEdit,
+  MdNorthEast,
+  MdSavings,
+  MdSearch,
+  MdSouthWest,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import {
   markLedgerMutated,
@@ -29,6 +29,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, Input, Skeleton } from "@/components/ui/primitives";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { DateFilterInput } from "@/components/ui/date-filter-input";
 import {
   ShadcnSelect,
@@ -352,7 +360,7 @@ export function TransactionsClient({
               setQuickOpen(true);
             }}
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <MdAdd className="h-4 w-4" aria-hidden="true" />
             Catat Transaksi
           </Button>
         </div>
@@ -437,7 +445,7 @@ export function TransactionsClient({
             <span className="text-[10px] sm:text-xs font-semibold text-[#065F46] dark:text-[#6EE7B7] truncate">
               Pendapatan
             </span>
-            <ArrowDownLeft
+            <MdSouthWest
               className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#065F46] dark:text-[#6EE7B7] shrink-0"
               aria-hidden="true"
             />
@@ -468,7 +476,7 @@ export function TransactionsClient({
             <span className="text-[10px] sm:text-xs font-semibold text-[#9A3412] dark:text-[#FDBA74] truncate">
               Pengeluaran
             </span>
-            <ArrowUpRight
+            <MdNorthEast
               className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#9A3412] dark:text-[#FDBA74] shrink-0"
               aria-hidden="true"
             />
@@ -499,7 +507,7 @@ export function TransactionsClient({
             <span className="text-[10px] sm:text-xs font-semibold text-[#1E40AF] dark:text-[#93C5FD] truncate">
               Tabungan
             </span>
-            <PiggyBank
+            <MdSavings
               className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#1E40AF] dark:text-[#93C5FD] shrink-0"
               aria-hidden="true"
             />
@@ -518,7 +526,7 @@ export function TransactionsClient({
       <Card>
         <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
           <div className="relative lg:col-span-2">
-            <Search
+            <MdSearch
               className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
@@ -694,21 +702,21 @@ export function TransactionsClient({
             </div>
           ) : (
             <>
-              {/* Desktop Table */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)]/50 text-xs font-medium text-[var(--text-secondary)]">
-                      <th className="py-3 px-4">Tanggal</th>
-                      <th className="py-3 px-4">Deskripsi</th>
-                      <th className="py-3 px-4">Jenis & Kategori</th>
-                      <th className="py-3 px-4">Wadah / Alokasi</th>
-                      <th className="py-3 px-4">Pelaku</th>
-                      <th className="py-3 px-4 text-right">Nominal</th>
-                      <th className="py-3 px-4 text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-default)] text-sm">
+              {/* Desktop Table (shadcn Table) */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-[var(--bg-subtle)]/50 hover:bg-[var(--bg-subtle)]/50">
+                      <TableHead className="py-3 px-4 text-[var(--text-secondary)]">Tanggal</TableHead>
+                      <TableHead className="py-3 px-4 text-[var(--text-secondary)]">Deskripsi</TableHead>
+                      <TableHead className="py-3 px-4 text-[var(--text-secondary)]">Jenis & Kategori</TableHead>
+                      <TableHead className="py-3 px-4 text-[var(--text-secondary)]">Wadah / Alokasi</TableHead>
+                      <TableHead className="py-3 px-4 text-[var(--text-secondary)]">Pelaku</TableHead>
+                      <TableHead className="py-3 px-4 text-right text-[var(--text-secondary)]">Nominal</TableHead>
+                      <TableHead className="py-3 px-4 text-right text-[var(--text-secondary)]">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="text-sm">
                     {rows.map((r) => {
                       const isPositive =
                         r.type === "income" ||
@@ -719,14 +727,11 @@ export function TransactionsClient({
                       const actorLabel =
                         r.actor_member?.display_name || r.actor || "Bersama";
                       return (
-                        <tr
-                          key={r.id}
-                          className="hover:bg-[var(--bg-subtle)]/40 transition-colors"
-                        >
-                          <td className="py-3 px-4 text-xs text-[var(--text-secondary)] whitespace-nowrap">
+                        <TableRow key={r.id}>
+                          <TableCell className="py-3 px-4 text-xs text-[var(--text-secondary)] whitespace-nowrap">
                             {formatDateID(r.date)}
-                          </td>
-                          <td className="py-3 px-4">
+                          </TableCell>
+                          <TableCell className="py-3 px-4">
                             <p className="font-medium text-[var(--text-primary)] text-xs">
                               <DecryptedText value={r.description} />
                             </p>
@@ -735,8 +740,8 @@ export function TransactionsClient({
                                 <DecryptedText value={r.notes} />
                               </p>
                             ) : null}
-                          </td>
-                          <td className="py-3 px-4">
+                          </TableCell>
+                          <TableCell className="py-3 px-4">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <Badge
                                 variant={
@@ -755,8 +760,8 @@ export function TransactionsClient({
                                 </span>
                               ) : null}
                             </div>
-                          </td>
-                          <td className="py-3 px-4 text-xs text-[var(--text-secondary)]">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 text-xs text-[var(--text-secondary)]">
                             <div className="privacy-blur">
                               {r.source_account?.name && r.target_account?.name
                                 ? `${r.source_account.name} -> ${r.target_account.name}`
@@ -769,11 +774,11 @@ export function TransactionsClient({
                                   : r.target_goal?.name || r.source_goal?.name}
                               </div>
                             ) : null}
-                          </td>
-                          <td className="py-3 px-4 text-xs text-[var(--text-secondary)]">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 text-xs text-[var(--text-secondary)]">
                             {actorLabel}
-                          </td>
-                          <td
+                          </TableCell>
+                          <TableCell
                             className={cn(
                               "py-3 px-4 text-right text-xs font-semibold tabular-nums whitespace-nowrap",
                               isPositive
@@ -785,35 +790,39 @@ export function TransactionsClient({
                           >
                             {isPositive ? "+" : isExpense ? "-" : ""}
                             {formatIDR(r.amount)}
-                          </td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1">
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="icon"
                                 onClick={() => {
                                   setEditingTx(r);
                                   setQuickOpen(true);
                                 }}
                                 aria-label={`Edit transaksi ${r.description}`}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                                className="h-8 w-8 min-h-0 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                               >
-                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                              </button>
-                              <button
+                                <MdEdit className="h-3.5 w-3.5" aria-hidden="true" />
+                              </Button>
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="icon"
                                 onClick={() => handleDelete(r.id, r.description)}
                                 aria-label={`Hapus transaksi ${r.description}`}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
+                                className="h-8 w-8 min-h-0 text-[var(--text-muted)] hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
                               >
-                                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                              </button>
+                                <MdDeleteOutline className="h-4 w-4" aria-hidden="true" />
+                              </Button>
                             </div>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
 
               {/* Mobile Cards */}
@@ -947,7 +956,7 @@ export function TransactionsClient({
                 disabled={page <= 1 || loading}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                <MdChevronLeft className="h-4 w-4" aria-hidden="true" />
                 Sebelumnya
               </Button>
               <span className="text-xs font-medium text-[var(--text-primary)] tabular-nums privacy-keep px-2">
@@ -961,7 +970,7 @@ export function TransactionsClient({
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >
                 Berikutnya
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                <MdChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           </div>

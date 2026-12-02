@@ -1,7 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { Archive, Pencil, Plus, Save } from "lucide-react";
+import {
+  MdAdd,
+  MdArchive,
+  MdEdit,
+  MdRestore,
+  MdSave,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import {
   markLedgerMutated,
@@ -13,6 +19,7 @@ import { cn, formatIDR, MONTHS_ID } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, Input, Label } from "@/components/ui/primitives";
+import { Progress } from "@/components/ui/progress";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   ShadcnSelect,
@@ -27,6 +34,7 @@ import type { CategoryItem, CategoryType } from "@/types/database";
 interface BudgetClientProps {
   householdId: string;
   initialCategories: CategoryItem[];
+  initialArchivedCategories?: CategoryItem[];
   initialYear: number;
   initialMonth: number;
 }
@@ -34,14 +42,19 @@ interface BudgetClientProps {
 export function BudgetClient({
   householdId,
   initialCategories,
+  initialArchivedCategories = [],
   initialYear,
   initialMonth,
 }: BudgetClientProps) {
   const [year, setYear] = React.useState(initialYear);
   const [month, setMonth] = React.useState(initialMonth);
   const [categories, setCategories] = React.useState<CategoryItem[]>(initialCategories);
+  const [archivedCategories, setArchivedCategories] = React.useState<CategoryItem[]>(
+    initialArchivedCategories
+  );
   const [draftBudgets, setDraftBudgets] = React.useState<Record<string, string>>({});
   const [addOpen, setAddOpen] = React.useState(false);
+  const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [editingCat, setEditingCat] = React.useState<CategoryItem | null>(null);
 
   const [newName, setNewName] = React.useState("");
@@ -52,13 +65,22 @@ export function BudgetClient({
   const reload = React.useCallback(
     async (y = year, m = month) => {
       const supabase = createClient();
-      const { data } = await supabase.rpc("get_category_budget_summary", {
-        p_household_id: householdId,
-        p_year: y,
-        p_month: m,
-      });
+      const [{ data }, { data: archivedData }] = await Promise.all([
+        supabase.rpc("get_category_budget_summary", {
+          p_household_id: householdId,
+          p_year: y,
+          p_month: m,
+        }),
+        supabase
+          .from("categories")
+          .select("id, name, type, monthly_budget, is_system")
+          .eq("household_id", householdId)
+          .eq("is_archived", true)
+          .order("name", { ascending: true }),
+      ]);
       markPageSynced("budget");
       if (data) setCategories(data as CategoryItem[]);
+      if (archivedData) setArchivedCategories(archivedData as CategoryItem[]);
     },
     [householdId, year, month]
   );
@@ -70,6 +92,14 @@ export function BudgetClient({
     if (year === initialYear && month === initialMonth) {
       setCategories(initialCategories);
     }
+  }
+
+  const [prevInitialArchived, setPrevInitialArchived] = React.useState(
+    initialArchivedCategories
+  );
+  if (prevInitialArchived !== initialArchivedCategories) {
+    setPrevInitialArchived(initialArchivedCategories);
+    setArchivedCategories(initialArchivedCategories);
   }
 
   const prevSyncedCategoriesRef = React.useRef(initialCategories);
@@ -174,6 +204,15 @@ export function BudgetClient({
     reload();
   };
 
+  const handleRestoreCategory = async (cat: CategoryItem) => {
+    setSavingId(cat.id);
+    const supabase = createClient();
+    await supabase.from("categories").update({ is_archived: false }).eq("id", cat.id);
+    setSavingId(null);
+    markLedgerMutated();
+    reload();
+  };
+
   const expenseCats = categories.filter((c) => c.type === "expense");
   const incomeCats = categories.filter((c) => c.type === "income");
   const totalBudget = expenseCats.reduce((s, c) => s + c.monthly_budget, 0);
@@ -230,8 +269,22 @@ export function BudgetClient({
               ))}
             </SelectContent>
           </ShadcnSelect>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setArchiveOpen(true)}
+          >
+            <MdArchive className="h-4 w-4" aria-hidden="true" />
+            Arsip
+            {archivedCategories.length > 0 ? (
+              <span className="ml-0.5 rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums privacy-keep">
+                {archivedCategories.length}
+              </span>
+            ) : null}
+          </Button>
           <Button type="button" size="sm" onClick={openCreateModal}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <MdAdd className="h-4 w-4" aria-hidden="true" />
             Tambah Kategori
           </Button>
         </div>
@@ -276,19 +329,17 @@ export function BudgetClient({
                     </div>
 
                     <div className="md:col-span-5 space-y-1">
-                      <div className="h-1.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-                        <div
-                          className={cn(
-                            "h-full rounded-full",
-                            isOver
-                              ? "bg-[var(--danger-fill)]"
-                              : pct >= 80
-                                ? "bg-[var(--saving-fill)]"
-                                : "bg-[var(--accent-fill)]"
-                          )}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
+                      <Progress
+                        value={pct}
+                        className="h-1.5"
+                        indicatorClassName={cn(
+                          isOver
+                            ? "bg-[var(--danger-fill)]"
+                            : pct >= 80
+                              ? "bg-[var(--saving-fill)]"
+                              : "bg-[var(--accent-fill)]"
+                        )}
+                      />
                       <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] tabular-nums">
                         <span>Terpakai {formatIDR(spent)}</span>
                         <span className={cn(isOver && "text-[var(--danger-text)] font-medium")}>
@@ -321,7 +372,7 @@ export function BudgetClient({
                           onClick={() => handleSaveBudget(cat)}
                           className="h-8 px-2.5 shrink-0"
                         >
-                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                          <MdSave className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
                       ) : null}
                       {!cat.is_system ? (
@@ -331,7 +382,7 @@ export function BudgetClient({
                           aria-label={`Ubah kategori ${cat.name}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] shrink-0"
                         >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          <MdEdit className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       ) : null}
                     </div>
@@ -371,7 +422,7 @@ export function BudgetClient({
                     aria-label={`Ubah kategori ${cat.name}`}
                     className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                   >
-                    <Pencil className="h-3 w-3" aria-hidden="true" />
+                    <MdEdit className="h-3 w-3" aria-hidden="true" />
                   </button>
                 ) : null}
               </div>
@@ -432,7 +483,7 @@ export function BudgetClient({
                 onClick={() => handleArchiveCategory(editingCat)}
                 className="text-[var(--danger-text)] hover:bg-[var(--danger-tint)]"
               >
-                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                <MdArchive className="h-3.5 w-3.5" aria-hidden="true" />
                 Arsipkan
               </Button>
             ) : (
@@ -448,6 +499,60 @@ export function BudgetClient({
             </div>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={archiveOpen}
+        onClose={() => setArchiveOpen(false)}
+        centered
+        title="Arsip Kategori & Budget"
+        description="Kategori yang diarsipkan tidak muncul di form pencatatan baru, namun riwayat transaksi lamanya tetap aman. Anda bisa mengaktifkannya kembali kapan saja."
+        className="sm:max-w-lg"
+      >
+        {archivedCategories.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[var(--border-default)] p-6 text-center text-xs text-[var(--text-muted)]">
+            Belum ada kategori yang diarsipkan.
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--border-default)] rounded-xl border border-[var(--border-default)] overflow-hidden">
+            {archivedCategories.map((cat) => (
+              <div
+                key={cat.id}
+                className="flex items-center justify-between gap-3 px-3.5 py-3 bg-[var(--bg-surface)]"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-medium text-[var(--text-primary)] truncate privacy-blur">
+                      {cat.name}
+                    </span>
+                    <Badge variant={cat.type === "income" ? "income" : "expense"}>
+                      {cat.type === "income" ? "Pendapatan" : "Pengeluaran"}
+                    </Badge>
+                  </div>
+                  {cat.type === "expense" ? (
+                    <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                      Budget terakhir:{" "}
+                      {cat.monthly_budget > 0
+                        ? formatIDR(cat.monthly_budget)
+                        : "Non-rutin (Rp 0)"}
+                    </p>
+                  ) : null}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={savingId === cat.id}
+                  onClick={() => handleRestoreCategory(cat)}
+                  className="shrink-0"
+                >
+                  <MdRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                  {savingId === cat.id ? "Memulihkan..." : "Aktifkan Lagi"}
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
       </Modal>
     </div>
   );

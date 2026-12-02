@@ -2,20 +2,30 @@
 
 import * as React from "react";
 import {
-  Archive,
-  ArrowLeftRight,
-  CheckCircle2,
-  Circle,
-  Pencil,
-  PiggyBank,
-  Plus,
-} from "lucide-react";
+  MdAdd,
+  MdArchive,
+  MdCheckCircle,
+  MdEdit,
+  MdRadioButtonUnchecked,
+  MdRestore,
+  MdSavings,
+  MdSwapHoriz,
+} from "react-icons/md";
 import { createClient } from "@/lib/supabase/client";
 import { markLedgerMutated, markPageSynced, needsLedgerSync } from "@/lib/mutation-sync";
 import { estimateMonthsRemaining, formatGrams, formatIDR } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, Input, Label } from "@/components/ui/primitives";
+import { Progress } from "@/components/ui/progress";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Modal } from "@/components/ui/modal";
 import {
@@ -37,11 +47,20 @@ interface MatrixRow {
   amount: number;
 }
 
+interface ArchivedGoalItem {
+  id: string;
+  name: string;
+  target_amount: number;
+  monthly_target: number;
+  is_archived: boolean;
+}
+
 interface SavingsClientProps {
   householdId: string;
   currentMember: HouseholdMember | null;
   members: HouseholdMember[];
   initialGoals: GoalWithBalance[];
+  initialArchivedGoals?: ArchivedGoalItem[];
   initialMatrix: MatrixRow[];
   accounts: AccountWithBalance[];
   categories: CategoryItem[];
@@ -53,14 +72,20 @@ export function SavingsClient({
   currentMember,
   members,
   initialGoals,
+  initialArchivedGoals = [],
   initialMatrix,
   accounts,
   categories,
   goldGramsByGoalAccount = {},
 }: SavingsClientProps) {
   const [goals, setGoals] = React.useState<GoalWithBalance[]>(initialGoals);
+  const [archivedGoals, setArchivedGoals] = React.useState<ArchivedGoalItem[]>(
+    initialArchivedGoals
+  );
   const [matrix, setMatrix] = React.useState<MatrixRow[]>(initialMatrix);
   const [goalModalOpen, setGoalModalOpen] = React.useState(false);
+  const [archiveOpen, setArchiveOpen] = React.useState(false);
+  const [restoringId, setRestoringId] = React.useState<string | null>(null);
   const [editingGoal, setEditingGoal] = React.useState<GoalWithBalance | null>(null);
   const [quickOpen, setQuickOpen] = React.useState(false);
   const [quickTab, setQuickTab] = React.useState<QuickAddTab>("saving");
@@ -72,12 +97,19 @@ export function SavingsClient({
 
   const reloadAll = React.useCallback(async () => {
     const supabase = createClient();
-    const [{ data: g }, { data: m }] = await Promise.all([
+    const [{ data: g }, { data: ag }, { data: m }] = await Promise.all([
       supabase.rpc("get_goal_balances", { p_household_id: householdId }),
+      supabase
+        .from("saving_goals")
+        .select("id, name, target_amount, monthly_target, is_archived")
+        .eq("household_id", householdId)
+        .eq("is_archived", true)
+        .order("name", { ascending: true }),
       supabase.rpc("get_goal_account_matrix", { p_household_id: householdId }),
     ]);
     markPageSynced("tabungan");
     if (g) setGoals(g as GoalWithBalance[]);
+    if (ag) setArchivedGoals(ag as ArchivedGoalItem[]);
     if (m) setMatrix(m as MatrixRow[]);
   }, [householdId]);
 
@@ -88,6 +120,14 @@ export function SavingsClient({
     setPrevInitialMatrix(initialMatrix);
     setGoals(initialGoals);
     setMatrix(initialMatrix);
+  }
+
+  const [prevInitialArchived, setPrevInitialArchived] = React.useState(
+    initialArchivedGoals
+  );
+  if (prevInitialArchived !== initialArchivedGoals) {
+    setPrevInitialArchived(initialArchivedGoals);
+    setArchivedGoals(initialArchivedGoals);
   }
 
   const prevSyncedGoalsRef = React.useRef(initialGoals);
@@ -173,6 +213,15 @@ export function SavingsClient({
     reloadAll();
   };
 
+  const handleRestoreGoal = async (g: ArchivedGoalItem) => {
+    setRestoringId(g.id);
+    const supabase = createClient();
+    await supabase.from("saving_goals").update({ is_archived: false }).eq("id", g.id);
+    setRestoringId(null);
+    markLedgerMutated();
+    reloadAll();
+  };
+
   const totalGoalSaved = goals.reduce((s, g) => s + g.current_amount, 0);
   const totalGoalTarget = goals.reduce((s, g) => s + g.target_amount, 0);
 
@@ -192,12 +241,26 @@ export function SavingsClient({
             type="button"
             variant="outline"
             size="sm"
+            onClick={() => setArchiveOpen(true)}
+          >
+            <MdArchive className="h-4 w-4" aria-hidden="true" />
+            Arsip
+            {archivedGoals.length > 0 ? (
+              <span className="ml-0.5 rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums privacy-keep">
+                {archivedGoals.length}
+              </span>
+            ) : null}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={() => {
               setQuickTab("move");
               setQuickOpen(true);
             }}
           >
-            <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+            <MdSwapHoriz className="h-4 w-4" aria-hidden="true" />
             Tukar Alokasi
           </Button>
           <Button
@@ -209,11 +272,11 @@ export function SavingsClient({
               setQuickOpen(true);
             }}
           >
-            <PiggyBank className="h-4 w-4" aria-hidden="true" />
+            <MdSavings className="h-4 w-4" aria-hidden="true" />
             Setor Tabungan
           </Button>
           <Button type="button" size="sm" onClick={openCreateModal}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <MdAdd className="h-4 w-4" aria-hidden="true" />
             Tambah Alokasi
           </Button>
         </div>
@@ -243,20 +306,20 @@ export function SavingsClient({
             </div>
           ) : (
             <>
-              {/* Desktop & iPad Table */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)]/50 text-xs font-medium text-[var(--text-secondary)]">
-                      <th className="py-2.5 px-4">Alokasi & Lokasi Wadah</th>
-                      <th className="py-2.5 px-4">Progress Target</th>
-                      <th className="py-2.5 px-4 text-right">Terkumpul</th>
-                      <th className="py-2.5 px-4 text-right">Target / Bln</th>
-                      <th className="py-2.5 px-4">Status Bln Ini</th>
-                      <th className="py-2.5 px-4 text-right">Ubah</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-default)] text-xs">
+              {/* Desktop & iPad Table (shadcn Table + Progress) */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-[var(--bg-subtle)]/50 hover:bg-[var(--bg-subtle)]/50">
+                      <TableHead className="py-2.5 px-4 text-[var(--text-secondary)]">Alokasi & Lokasi Wadah</TableHead>
+                      <TableHead className="py-2.5 px-4 text-[var(--text-secondary)]">Progress Target</TableHead>
+                      <TableHead className="py-2.5 px-4 text-right text-[var(--text-secondary)]">Terkumpul</TableHead>
+                      <TableHead className="py-2.5 px-4 text-right text-[var(--text-secondary)]">Target / Bln</TableHead>
+                      <TableHead className="py-2.5 px-4 text-[var(--text-secondary)]">Status Bln Ini</TableHead>
+                      <TableHead className="py-2.5 px-4 text-right text-[var(--text-secondary)]">Ubah</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="text-xs">
                     {goals.map((g) => {
                       const pct =
                         g.target_amount > 0
@@ -265,11 +328,8 @@ export function SavingsClient({
                       const locations = matrix.filter((m) => m.goal_id === g.id);
 
                       return (
-                        <tr
-                          key={g.id}
-                          className="hover:bg-[var(--bg-subtle)]/35 transition-colors align-top"
-                        >
-                          <td className="py-3 px-4">
+                        <TableRow key={g.id} className="align-top">
+                          <TableCell className="py-3 px-4">
                             <p className="font-semibold text-sm text-[var(--text-primary)] privacy-blur">
                               {g.name}
                             </p>
@@ -299,8 +359,8 @@ export function SavingsClient({
                                 })}
                               </div>
                             ) : null}
-                          </td>
-                          <td className="py-3 px-4 min-w-[170px]">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 min-w-[170px]">
                             <div className="flex items-center justify-between mb-1 tabular-nums">
                               <span className="font-medium text-[var(--accent-text)]">
                                 {pct}%
@@ -313,55 +373,52 @@ export function SavingsClient({
                                 )}
                               </span>
                             </div>
-                            <div className="h-2 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-[var(--accent-fill)]"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
+                            <Progress value={pct} />
                             <p className="mt-1 text-[11px] text-[var(--text-muted)] tabular-nums">
                               Target {formatIDR(g.target_amount)}
                             </p>
-                          </td>
-                          <td className="py-3 px-4 text-right font-display text-sm font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 text-right font-display text-sm font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                             {formatIDR(g.current_amount)}
-                          </td>
-                          <td className="py-3 px-4 text-right tabular-nums whitespace-nowrap">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 text-right tabular-nums whitespace-nowrap">
                             <p className="font-medium text-[var(--text-primary)]">
                               {formatIDR(g.monthly_target)}
                             </p>
                             <p className="text-[11px] text-[var(--text-muted)]">
                               Masuk: {formatIDR(g.saved_this_month, true)}
                             </p>
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 whitespace-nowrap">
                             {g.is_saved_this_month ? (
                               <Badge variant="income" className="gap-1">
-                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                <MdCheckCircle className="h-3 w-3" aria-hidden="true" />
                                 Sudah nabung
                               </Badge>
                             ) : (
                               <Badge variant="neutral" className="gap-1">
-                                <Circle className="h-3 w-3" aria-hidden="true" />
+                                <MdRadioButtonUnchecked className="h-3 w-3" aria-hidden="true" />
                                 Belum target
                               </Badge>
                             )}
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <button
+                          </TableCell>
+                          <TableCell className="py-3 px-4 text-right">
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="icon"
                               onClick={() => openEditModal(g)}
                               aria-label={`Ubah alokasi ${g.name}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                              className="h-8 w-8 min-h-0 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                             >
-                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </td>
-                        </tr>
+                              <MdEdit className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
 
               {/* Mobile Compact List */}
@@ -399,7 +456,7 @@ export function SavingsClient({
                           aria-label={`Ubah alokasi ${g.name}`}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
                         >
-                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                          <MdEdit className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </div>
 
@@ -482,7 +539,7 @@ export function SavingsClient({
                 onClick={() => handleArchiveGoal(editingGoal)}
                 className="text-[var(--danger-text)] hover:bg-[var(--danger-tint)]"
               >
-                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                <MdArchive className="h-3.5 w-3.5" aria-hidden="true" />
                 Arsipkan
               </Button>
             ) : (
@@ -502,6 +559,53 @@ export function SavingsClient({
             </div>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={archiveOpen}
+        onClose={() => setArchiveOpen(false)}
+        centered
+        title="Arsip Alokasi Tabungan"
+        description="Alokasi yang diarsipkan disembunyikan dari daftar aktif dan form transaksi, namun riwayat transaksi lamanya tetap aman."
+        className="sm:max-w-lg"
+      >
+        {archivedGoals.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[var(--border-default)] p-6 text-center text-xs text-[var(--text-muted)]">
+            Belum ada alokasi tabungan yang diarsipkan.
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--border-default)] rounded-xl border border-[var(--border-default)] overflow-hidden">
+            {archivedGoals.map((g) => (
+              <div
+                key={g.id}
+                className="flex items-center justify-between gap-3 px-3.5 py-3 bg-[var(--bg-surface)]"
+              >
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm font-medium text-[var(--text-primary)] truncate privacy-blur">
+                    {g.name}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                    Target akhir: {g.target_amount > 0 ? formatIDR(g.target_amount) : "Tanpa target"}
+                    {g.monthly_target > 0
+                      ? ` · ${formatIDR(g.monthly_target)}/bln`
+                      : ""}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={restoringId === g.id}
+                  onClick={() => handleRestoreGoal(g)}
+                  className="shrink-0"
+                >
+                  <MdRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                  {restoringId === g.id ? "Memulihkan..." : "Aktifkan Lagi"}
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
       </Modal>
 
       <QuickAddModal

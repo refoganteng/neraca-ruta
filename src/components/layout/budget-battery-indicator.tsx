@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { MdArrowForward } from "react-icons/md";
 import { cn, formatIDR } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -201,7 +201,7 @@ export function BudgetBatteryIndicator({
               className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 text-xs font-semibold text-white hover:opacity-90 transition-opacity w-full sm:w-auto"
             >
               <span>Atur Budget &amp; Kategori</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <MdArrowForward className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
         </div>

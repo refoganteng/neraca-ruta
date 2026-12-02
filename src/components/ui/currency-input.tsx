@@ -20,7 +20,7 @@ function formatThousandsID(digits: string): string {
 }
 
 export const CurrencyInput = React.forwardRef<HTMLInputElement, CurrencyInputProps>(
-  ({ className, value, onValueChange, showPrefix = true, placeholder = "0", ...props }, ref) => {
+  ({ className, value, onValueChange, showPrefix = true, placeholder = "", ...props }, ref) => {
     const formatted = formatThousandsID(value);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
