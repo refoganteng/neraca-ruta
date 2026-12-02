@@ -6,10 +6,12 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   MdAccountBalanceWallet,
   MdAdd,
+  MdAutoAwesome,
   MdChevronRight,
   MdClose,
   MdDarkMode,
   MdDashboard,
+  MdEdit,
   MdEventRepeat,
   MdFileDownload,
   MdGroup,
@@ -45,6 +47,7 @@ import { CryptoProvider } from "@/components/crypto/crypto-provider";
 import { FamilyKeyPromptModal } from "@/components/crypto/family-key-prompt-modal";
 import { QuickAddModal } from "@/components/transactions/quick-add-modal";
 import { HouseholdLiveSync } from "@/components/layout/household-live-sync";
+import { Modal } from "@/components/ui/modal";
 import type {
   AccountWithBalance,
   CategoryItem,
@@ -131,6 +134,7 @@ function AppShellInner({
   const { theme, toggleTheme } = useTheme();
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [mobileCatatChoiceOpen, setMobileCatatChoiceOpen] = React.useState(false);
   const [mobileQuickOpen, setMobileQuickOpen] = React.useState(false);
   const { hydrated: remindersReady, dueToday, openPopup } = useReminders();
   const dueCount = remindersReady ? dueToday.length : 0;
@@ -179,6 +183,7 @@ function AppShellInner({
   const currentPageLabel = React.useMemo(() => {
     if (pathname === "/") return "Dashboard";
     if (pathname.startsWith("/cepat")) return "Catat Cepat";
+    if (pathname.startsWith("/transaksi/bulk")) return "Catat Massal AI";
     if (pathname.startsWith("/transaksi")) return "Transaksi";
     if (pathname.startsWith("/terjadwal")) return "Transaksi Terjadwal";
     if (pathname.startsWith("/wadah")) return "Wadah & Saldo";
@@ -618,11 +623,11 @@ function AppShellInner({
         <div className="flex flex-col items-center justify-end">
           <button
             type="button"
-            onClick={() => setMobileQuickOpen(true)}
+            onClick={() => setMobileCatatChoiceOpen(true)}
             aria-label="Catat transaksi baru"
             className={cn(
               "-mt-5 flex h-13 w-13 items-center justify-center rounded-2xl bg-[var(--accent-solid)] text-white shadow-lg shadow-[var(--accent-solid)]/30 ring-4 ring-[var(--bg-surface)] transition-transform active:scale-95",
-              mobileQuickOpen && "ring-[var(--accent-tint)]"
+              (mobileQuickOpen || mobileCatatChoiceOpen) && "ring-[var(--accent-tint)]"
             )}
           >
             <MdAdd className="h-6 w-6" aria-hidden="true" />
@@ -630,7 +635,7 @@ function AppShellInner({
           <span
             className={cn(
               "mt-1 text-[10px] font-semibold",
-              mobileQuickOpen
+              mobileQuickOpen || mobileCatatChoiceOpen
                 ? "text-[var(--accent-text)]"
                 : "text-[var(--text-muted)]"
             )}
@@ -865,6 +870,67 @@ function AppShellInner({
 
       {/* First-login Family Encryption Key Prompt (exempt for Super Admin) */}
       <FamilyKeyPromptModal householdName={household.name} />
+
+      {/* Mobile + FAB Quick Action Chooser: Manual vs AI Bulk / Scan Struk */}
+      <Modal
+        open={mobileCatatChoiceOpen}
+        onClose={() => setMobileCatatChoiceOpen(false)}
+        title="Pilih Cara Mencatat"
+        description="Catat satu transaksi manual atau baca banyak item sekaligus dengan AI."
+        className="sm:max-w-md"
+      >
+        <div className="grid grid-cols-1 gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileCatatChoiceOpen(false);
+              setMobileQuickOpen(true);
+            }}
+            className="flex items-center gap-3.5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-canvas)]/70 p-4 text-left transition-colors hover:bg-[var(--bg-subtle)] active:scale-[0.99]"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-tint)] text-[var(--accent-text)]">
+              <MdEdit className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                Catat Manual
+              </p>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                Input 1 transaksi Keluar, Masuk, Nabung, atau Pindah secara cepat.
+              </p>
+            </div>
+            <MdChevronRight
+              className="h-5 w-5 shrink-0 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMobileCatatChoiceOpen(false);
+              router.push("/transaksi/bulk");
+            }}
+            className="flex items-center gap-3.5 rounded-2xl border border-[var(--accent-solid)]/35 bg-[var(--accent-tint)]/55 p-4 text-left transition-colors hover:bg-[var(--accent-tint)] active:scale-[0.99]"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-solid)] text-white">
+              <MdAutoAwesome className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                Catat Massal AI / Scan Struk
+              </p>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Tempel catatan WA atau foto struk belanja, otomatis dipecah per item.
+              </p>
+            </div>
+            <MdChevronRight
+              className="h-5 w-5 shrink-0 text-[var(--accent-text)]"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </Modal>
 
       {/* Global Quick Add Transaction Bottom Sheet Drawer (triggered from Mobile + FAB on any page) */}
       <QuickAddModal

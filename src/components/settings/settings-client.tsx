@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  MdAutoAwesome,
   MdDeleteOutline,
   MdEdit,
   MdLogout,
@@ -38,12 +40,18 @@ interface SettingsClientProps {
   household: Household;
   currentMember: HouseholdMember | null;
   initialMembers: HouseholdMember[];
+  initialHasGeminiKey?: boolean;
+  initialMaskedGeminiKey?: string | null;
+  aiTableReady?: boolean;
 }
 
 export function SettingsClient({
   household,
   currentMember,
   initialMembers,
+  initialHasGeminiKey = false,
+  initialMaskedGeminiKey = null,
+  aiTableReady = true,
 }: SettingsClientProps) {
   const router = useRouter();
   const {
@@ -54,6 +62,14 @@ export function SettingsClient({
   } = useHouseholdCrypto();
   const [e2eeInput, setE2eeInput] = React.useState("");
   const [showE2eeInput, setShowE2eeInput] = React.useState(false);
+
+  const [hasGeminiKey, setHasGeminiKey] = React.useState(initialHasGeminiKey);
+  const [maskedGeminiKey, setMaskedGeminiKey] = React.useState<string | null>(
+    initialMaskedGeminiKey
+  );
+  const [geminiInput, setGeminiInput] = React.useState("");
+  const [showGeminiInput, setShowGeminiInput] = React.useState(false);
+  const [savingGemini, setSavingGemini] = React.useState(false);
   const isAdmin = currentMember?.access_role === "admin";
   const [hhName, setHhName] = React.useState(household.name);
   const [members, setMembers] = React.useState<HouseholdMember[]>(initialMembers);
@@ -220,6 +236,78 @@ export function SettingsClient({
       .eq("id", member.id);
     await reloadMembers();
     router.refresh();
+  };
+
+  const handleSaveGeminiKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = geminiInput.trim();
+    if (!isAdmin || trimmed.length < 15) return;
+    setSavingGemini(true);
+    setMessage(null);
+    setErrorMsg(null);
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const { error } = await supabase.from("household_ai_settings").upsert(
+        {
+          household_id: household.id,
+          gemini_api_key: trimmed,
+          updated_by: user?.id ?? null,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "household_id" }
+      );
+      if (error) {
+        setErrorMsg(error.message);
+      } else {
+        setHasGeminiKey(true);
+        setMaskedGeminiKey(
+          trimmed.length > 10
+            ? `${trimmed.slice(0, 6)}••••••${trimmed.slice(-4)}`
+            : "••••••••"
+        );
+        setGeminiInput("");
+        setMessage(
+          "Gemini API Key rumah tangga berhasil disimpan. Semua anggota kini bisa memakai fitur Catat Massal AI / Scan Struk."
+        );
+        router.refresh();
+      }
+    } finally {
+      setSavingGemini(false);
+    }
+  };
+
+  const handleRemoveGeminiKey = async () => {
+    if (!isAdmin) return;
+    if (
+      !window.confirm(
+        "Hapus Gemini API Key rumah tangga ini? Fitur Catat Massal AI akan nonaktif sampai API Key baru dimasukkan."
+      )
+    ) {
+      return;
+    }
+    setSavingGemini(true);
+    setMessage(null);
+    setErrorMsg(null);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("household_ai_settings")
+        .delete()
+        .eq("household_id", household.id);
+      if (error) {
+        setErrorMsg(error.message);
+      } else {
+        setHasGeminiKey(false);
+        setMaskedGeminiKey(null);
+        setMessage("Gemini API Key rumah tangga telah dihapus.");
+        router.refresh();
+      }
+    } finally {
+      setSavingGemini(false);
+    }
   };
 
   return (
@@ -421,6 +509,124 @@ export function SettingsClient({
             <p className="text-xs text-[var(--text-muted)]">
               Hanya Admin rumah tangga yang dapat menambah atau mencabut anggota.
             </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Per-Household Gemini AI API Key Card */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2">
+              <MdAutoAwesome className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+              Asisten AI Catat Massal & Scan Struk (Gemini API Key)
+            </CardTitle>
+            <Badge variant={hasGeminiKey ? "income" : "neutral"}>
+              {hasGeminiKey ? "Aktif" : "Belum Diatur"}
+            </Badge>
+          </div>
+          <CardDescription>
+            Simpan Gemini API Key milik rumah tangga Anda untuk membaca catatan WhatsApp dan foto struk belanja secara otomatis (dipecah per item). Dipakai bersama oleh semua anggota rumah tangga dan diproses lewat server.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {!aiTableReady ? (
+            <div className="rounded-xl border border-[var(--saving-fill)]/40 bg-[var(--saving-tint)] p-3 text-xs text-[var(--saving-text)]">
+              Tabel <code className="font-mono">household_ai_settings</code> belum dibuat di Supabase. Jalankan migrasi SQL terbaru terlebih dahulu.
+            </div>
+          ) : (
+            <>
+              {hasGeminiKey ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]/70 px-3.5 py-2.5">
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    API Key aktif:{" "}
+                    <code className="font-mono font-semibold text-[var(--text-primary)]">
+                      {maskedGeminiKey ?? "••••••••"}
+                    </code>
+                  </div>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/transaksi/bulk">
+                      <MdAutoAwesome className="h-3.5 w-3.5" aria-hidden="true" />
+                      Buka Catat Massal AI
+                    </Link>
+                  </Button>
+                </div>
+              ) : null}
+
+              {isAdmin ? (
+                <form
+                  onSubmit={handleSaveGeminiKey}
+                  className="flex flex-col sm:flex-row gap-2.5"
+                >
+                  <div className="relative flex-1">
+                    <Input
+                      type={showGeminiInput ? "text" : "password"}
+                      aria-label="Gemini API Key rumah tangga"
+                      placeholder={
+                        hasGeminiKey
+                          ? "Tempel Gemini API Key baru untuk mengganti..."
+                          : "Tempel Gemini API Key (dimulai dengan AIza...)"
+                      }
+                      value={geminiInput}
+                      onChange={(e) => setGeminiInput(e.target.value)}
+                      className="pr-10 font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowGeminiInput((v) => !v)}
+                      aria-label={
+                        showGeminiInput ? "Sembunyikan API Key" : "Lihat API Key"
+                      }
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
+                    >
+                      {showGeminiInput ? (
+                        <MdVisibilityOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <MdVisibility className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  <Button
+                    type="submit"
+                    disabled={savingGemini || geminiInput.trim().length < 15}
+                  >
+                    {savingGemini
+                      ? "Menyimpan..."
+                      : hasGeminiKey
+                        ? "Ganti API Key"
+                        : "Simpan API Key"}
+                  </Button>
+                  {hasGeminiKey ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={savingGemini}
+                      onClick={handleRemoveGeminiKey}
+                      className="text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-tint)]"
+                    >
+                      Hapus
+                    </Button>
+                  ) : null}
+                </form>
+              ) : (
+                <p className="text-xs text-[var(--text-muted)]">
+                  Hanya Admin rumah tangga yang dapat mengatur atau mengganti Gemini API Key.
+                </p>
+              )}
+
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Belum punya API Key? Buat gratis di{" "}
+                <a
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--accent-text)] underline underline-offset-2"
+                >
+                  Google AI Studio (aistudio.google.com/apikey)
+                </a>
+                .
+              </p>
+            </>
           )}
         </CardContent>
       </Card>

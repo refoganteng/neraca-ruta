@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   MdAdd,
+  MdAutoAwesome,
   MdChevronLeft,
   MdChevronRight,
   MdDeleteOutline,
@@ -352,7 +354,13 @@ export function TransactionsClient({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline">
+            <Link href="/transaksi/bulk">
+              <MdAutoAwesome className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+              Catat Massal AI
+            </Link>
+          </Button>
           <Button
             type="button"
             onClick={() => {

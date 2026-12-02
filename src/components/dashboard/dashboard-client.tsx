@@ -6,6 +6,7 @@ import {
   MdAccessTime,
   MdAccountBalanceWallet,
   MdAdd,
+  MdAutoAwesome,
   MdBalance,
   MdCheckCircle,
   MdNorthEast,
@@ -386,17 +387,24 @@ export function DashboardClient({
           </div>
 
           <div className="grid grid-cols-2 sm:flex items-center gap-2">
-            <Link href="/wadah" className="w-full sm:w-auto">
-              <Button type="button" variant="outline" className="w-full sm:w-auto">
+            <Button asChild variant="outline" className="w-full sm:w-auto">
+              <Link href="/wadah">
                 <MdBalance className="h-4 w-4" aria-hidden="true" />
                 Cek Balance
-              </Button>
-            </Link>
+              </Link>
+            </Button>
+
+            <Button asChild variant="outline" className="w-full sm:w-auto">
+              <Link href="/transaksi/bulk">
+                <MdAutoAwesome className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                Catat AI
+              </Link>
+            </Button>
 
             <Button
               type="button"
               onClick={() => openQuickAdd("expense")}
-              className="w-full sm:w-auto"
+              className="col-span-2 sm:col-span-1 w-full sm:w-auto"
             >
               <MdAdd className="h-4 w-4" aria-hidden="true" />
               Catat Transaksi
