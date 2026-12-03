@@ -40,6 +40,7 @@ import {
 import { Badge, Input, Label } from "@/components/ui/primitives";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -1108,11 +1109,12 @@ export function BulkAiClient({
                     </SelectContent>
                   </ShadcnSelect>
 
-                  <Input
-                    type="date"
-                    aria-label="Tanggal massal"
+                  <DatePicker
+                    ariaLabel="Tanggal massal"
+                    placeholder="Tanggal (opsional)"
                     value={massDate}
-                    onChange={(e) => setMassDate(e.target.value)}
+                    onChange={setMassDate}
+                    clearable
                     className="h-9 text-xs"
                   />
 
@@ -1291,13 +1293,13 @@ export function BulkAiClient({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div className="space-y-1.5">
                         <Label htmlFor={`b-date-${r.localId}`}>Tanggal</Label>
-                        <Input
+                        <DatePicker
                           id={`b-date-${r.localId}`}
-                          type="date"
                           value={r.date}
-                          onChange={(e) =>
-                            updateRow(r.localId, { date: e.target.value })
+                          onChange={(next) =>
+                            updateRow(r.localId, { date: next })
                           }
+                          ariaLabel={`Tanggal transaksi #${idx + 1}`}
                           className={cn(missing.includes("Tanggal") && warnClass)}
                         />
                       </div>

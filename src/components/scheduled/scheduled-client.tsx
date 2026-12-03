@@ -40,6 +40,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge, Input, Label } from "@/components/ui/primitives";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Modal } from "@/components/ui/modal";
 import {
   ShadcnSelect,
@@ -971,26 +972,27 @@ export function ScheduledClient({
               </div>
               <div className="space-y-1">
                 <Label htmlFor="sched-start">Tanggal Mulai</Label>
-                <Input
+                <DatePicker
                   id="sched-start"
-                  type="date"
-                  required
                   min={!editing ? getJakartaTodayISO() : undefined}
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={setStartDate}
+                  ariaLabel="Tanggal mulai jadwal"
                 />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="sched-end">
                   Tanggal Selesai {frequency === "once" ? "(Otomatis)" : "(Opsional)"}
                 </Label>
-                <Input
+                <DatePicker
                   id="sched-end"
-                  type="date"
                   disabled={frequency === "once"}
                   min={startDate}
                   value={frequency === "once" ? "" : endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  onChange={setEndDate}
+                  placeholder={frequency === "once" ? "Otomatis" : "Tanpa batas"}
+                  clearable
+                  ariaLabel="Tanggal selesai jadwal"
                 />
               </div>
             </div>

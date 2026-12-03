@@ -27,6 +27,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/primitives";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   ShadcnSelect,
   SelectContent,
@@ -545,12 +546,11 @@ export function QuickEntryClient({
               </div>
               <div className="space-y-1">
                 <Label htmlFor="q-date">Tanggal</Label>
-                <Input
+                <DatePicker
                   id="q-date"
-                  type="date"
-                  required
                   value={date}
-                  onChange={(e) => setDate(e.target.value)}
+                  onChange={setDate}
+                  ariaLabel="Tanggal transaksi"
                 />
               </div>
             </div>

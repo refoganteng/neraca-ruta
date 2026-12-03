@@ -23,7 +23,8 @@ import {
 } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label, Skeleton } from "@/components/ui/primitives";
+import { Label, Skeleton } from "@/components/ui/primitives";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
 import { isEncryptedText } from "@/lib/crypto";
 import type {
@@ -807,21 +808,21 @@ export function ReportsClient({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md pt-1">
               <div className="space-y-1">
                 <Label htmlFor="rep-start">Dari Tanggal</Label>
-                <Input
+                <DatePicker
                   id="rep-start"
-                  type="date"
                   value={customStart}
-                  onChange={(e) => setCustomStart(e.target.value)}
+                  onChange={setCustomStart}
+                  ariaLabel="Dari tanggal laporan"
                 />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="rep-end">Sampai Tanggal</Label>
-                <Input
+                <DatePicker
                   id="rep-end"
-                  type="date"
                   min={customStart}
                   value={customEnd}
-                  onChange={(e) => setCustomEnd(e.target.value)}
+                  onChange={setCustomEnd}
+                  ariaLabel="Sampai tanggal laporan"
                 />
               </div>
             </div>

@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   ShadcnSelect,
   SelectContent,
@@ -637,12 +638,11 @@ function QuickAddModalInner({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="space-y-1.5">
             <Label htmlFor="tx-date">Tanggal</Label>
-            <Input
+            <DatePicker
               id="tx-date"
-              type="date"
-              required
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={setDate}
+              ariaLabel="Tanggal transaksi"
             />
           </div>
           <div className="space-y-1.5">
