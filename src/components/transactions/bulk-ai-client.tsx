@@ -11,9 +11,12 @@ import {
   MdClose,
   MdDeleteOutline,
   MdDoneAll,
+  MdNorthEast,
   MdPhotoCamera,
-  MdReceiptLong,
+  MdSavings,
   MdSettings,
+  MdSouthWest,
+  MdSwapHoriz,
   MdUploadFile,
   MdWarningAmber,
 } from "react-icons/md";
@@ -38,6 +41,7 @@ import { Badge, Input, Label } from "@/components/ui/primitives";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ShadcnSelect,
   SelectContent,
@@ -47,14 +51,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import type { ParsedBulkTxDraft } from "@/app/api/ai/parse-transactions/route";
 import type {
   AccountWithBalance,
@@ -64,14 +60,16 @@ import type {
   SavingUsageStatus,
 } from "@/types/database";
 
-type BulkRowKind = "expense" | "income" | "saving_deposit" | "transfer";
+type BulkTab = "expense" | "income" | "saving" | "move";
+type MoveMode = "transfer_fs" | "transfer_sv" | "withdraw_sv";
 
 interface BulkDraftRow {
   localId: string;
   selected: boolean;
   date: string;
-  kind: BulkRowKind;
-  amount: string; // digits string
+  tab: BulkTab;
+  moveMode: MoveMode;
+  amount: string;
   description: string;
   notes: string;
   category_id: string;
@@ -89,7 +87,7 @@ interface UploadedImageItem {
   name: string;
   previewUrl: string;
   mimeType: string;
-  data: string; // raw base64
+  data: string;
 }
 
 interface BulkAiClientProps {
@@ -104,8 +102,41 @@ interface BulkAiClientProps {
   embedded?: boolean;
 }
 
+const TAB_ITEMS: { id: BulkTab; label: string; icon: React.ElementType }[] = [
+  { id: "expense", label: "Keluar", icon: MdNorthEast },
+  { id: "income", label: "Masuk", icon: MdSouthWest },
+  { id: "saving", label: "Nabung", icon: MdSavings },
+  { id: "move", label: "Pindah", icon: MdSwapHoriz },
+];
+
 function makeId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function getDescriptionPlaceholder(
+  tab: BulkTab,
+  moveMode: MoveMode,
+  isExpenseFromSaving: boolean
+): string {
+  if (tab === "income") {
+    return "Contoh: Gaji bulanan, bonus proyek, hasil usaha";
+  }
+  if (tab === "saving") {
+    return "Contoh: Nabung dana darurat, beli emas, investasi";
+  }
+  if (tab === "move") {
+    if (moveMode === "transfer_fs") {
+      return "Contoh: Pindah dana BCA ke GoPay / tarik tunai";
+    }
+    if (moveMode === "transfer_sv") {
+      return "Contoh: Pindah tabungan ke Bibit / alokasi pendidikan";
+    }
+    return "Contoh: Ambil tabungan dana darurat ke Freespace";
+  }
+  if (isExpenseFromSaving) {
+    return "Contoh: Biaya servis mobil, DP rumah, biaya berobat";
+  }
+  return "Contoh: Belanja sayur, bayar listrik, makan siang";
 }
 
 async function compressImageToBase64(
@@ -159,7 +190,8 @@ function createEmptyRow(): BulkDraftRow {
     localId: makeId(),
     selected: true,
     date: getJakartaTodayISO(),
-    kind: "expense",
+    tab: "expense",
+    moveMode: "transfer_fs",
     amount: "",
     description: "",
     notes: "",
@@ -203,7 +235,7 @@ export function BulkAiClient({
   const [rows, setRows] = React.useState<BulkDraftRow[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
 
-  // Quick mass-fill state (for applying source account / actor / date to empty rows in 1 click)
+  // Quick mass-fill controls
   const [massAccountId, setMassAccountId] = React.useState("");
   const [massActorValue, setMassActorValue] = React.useState("");
   const [massDate, setMassDate] = React.useState("");
@@ -345,36 +377,56 @@ export function BulkAiClient({
         throw new Error(json.error || "Gagal membaca catatan dengan AI.");
       }
 
-      const drafts = (json.transactions ?? []).map<BulkDraftRow>((t) => ({
-        localId: makeId(),
-        selected: true,
-        date: t.date || getJakartaTodayISO(),
-        kind:
-          t.type === "expense_from_saving"
-            ? "expense"
-            : (t.type as BulkRowKind),
-        amount: t.amount > 0 ? String(t.amount) : "",
-        description: t.description ?? "",
-        notes: t.notes ?? "",
-        category_id: t.category_id ?? "",
-        source_account_id: t.source_account_id ?? "",
-        target_account_id: t.target_account_id ?? "",
-        source_goal_id: t.source_goal_id ?? "",
-        target_goal_id: t.target_goal_id ?? "",
-        saving_usage_status: t.saving_usage_status ?? "habis_pakai",
-        actor_value: t.actor_value ?? "",
-        confidence_note: t.confidence_note ?? "",
-      }));
+      const drafts = (json.transactions ?? []).map<BulkDraftRow>((t) => {
+        let tab: BulkTab = "expense";
+        let moveMode: MoveMode = "transfer_fs";
+
+        if (t.type === "income") {
+          tab = "income";
+        } else if (t.type === "saving_deposit") {
+          tab = "saving";
+        } else if (t.type === "transfer") {
+          tab = "move";
+          const src = accountMap.get(t.source_account_id);
+          const tgt = accountMap.get(t.target_account_id);
+          if (src?.type === "saving" && tgt?.type === "freespace") {
+            moveMode = "withdraw_sv";
+          } else if (src?.type === "saving" || tgt?.type === "saving") {
+            moveMode = "transfer_sv";
+          } else {
+            moveMode = "transfer_fs";
+          }
+        }
+
+        return {
+          localId: makeId(),
+          selected: true,
+          date: t.date || getJakartaTodayISO(),
+          tab,
+          moveMode,
+          amount: t.amount > 0 ? String(t.amount) : "",
+          description: t.description ?? "",
+          notes: t.notes ?? "",
+          category_id: t.category_id ?? "",
+          source_account_id: t.source_account_id ?? "",
+          target_account_id: t.target_account_id ?? "",
+          source_goal_id: t.source_goal_id ?? "",
+          target_goal_id: t.target_goal_id ?? "",
+          saving_usage_status: t.saving_usage_status ?? "habis_pakai",
+          actor_value: t.actor_value ?? "",
+          confidence_note: t.confidence_note ?? "",
+        };
+      });
 
       if (drafts.length === 0) {
         setErrorMsg(
-          "AI tidak menemukan transaksi yang terbaca. Coba perjelas foto atau format catatan."
+          "AI tidak menemukan transaksi yang terbaca. Coba perjelas foto atau tulis ulang catatannya."
         );
       } else {
         setRows((prev) => [...prev, ...drafts]);
         setParseSummary(
           json.summaryNote ||
-            `${drafts.length} item transaksi berhasil dibaca. Periksa & lengkapi kolom yang masih kosong sebelum menyimpan.`
+            `${drafts.length} transaksi berhasil dibaca. Cek dan lengkapi kolom yang masih kosong.`
         );
       }
     } catch (err) {
@@ -392,10 +444,20 @@ export function BulkAiClient({
     );
   };
 
-  const handleRowKindChange = (localId: string, nextKind: BulkRowKind) => {
+  const handleRowTabChange = (localId: string, nextTab: BulkTab) => {
     updateRow(localId, {
-      kind: nextKind,
+      tab: nextTab,
       category_id: "",
+      source_account_id: "",
+      target_account_id: "",
+      source_goal_id: "",
+      target_goal_id: "",
+    });
+  };
+
+  const handleRowMoveModeChange = (localId: string, nextMoveMode: MoveMode) => {
+    updateRow(localId, {
+      moveMode: nextMoveMode,
       source_account_id: "",
       target_account_id: "",
       source_goal_id: "",
@@ -420,16 +482,16 @@ export function BulkAiClient({
         }
         if (massAccountId) {
           const pickedAcc = accountMap.get(massAccountId);
-          if (next.kind === "expense" && (overwriteAll || !next.source_account_id)) {
+          if (next.tab === "expense" && (overwriteAll || !next.source_account_id)) {
             next.source_account_id = massAccountId;
           } else if (
-            next.kind === "income" &&
+            next.tab === "income" &&
             pickedAcc?.type === "freespace" &&
             (overwriteAll || !next.target_account_id)
           ) {
             next.target_account_id = massAccountId;
           } else if (
-            next.kind === "saving_deposit" &&
+            next.tab === "saving" &&
             pickedAcc?.type === "freespace" &&
             (overwriteAll || !next.source_account_id)
           ) {
@@ -449,38 +511,50 @@ export function BulkAiClient({
       if (!r.description.trim()) missing.push("Deskripsi");
       if (!r.date) missing.push("Tanggal");
 
-      if (r.kind === "expense") {
+      if (r.tab === "expense") {
         if (!r.source_account_id) missing.push("Sumber Dana");
         if (!r.category_id) missing.push("Kategori");
         const srcAcc = accountMap.get(r.source_account_id);
         if (srcAcc?.type === "saving" && !r.source_goal_id) {
           missing.push("Alokasi Tabungan");
         }
-      } else if (r.kind === "income") {
+      } else if (r.tab === "income") {
         if (!r.target_account_id) missing.push("Wadah Tujuan");
         if (!r.category_id) missing.push("Kategori");
-      } else if (r.kind === "saving_deposit") {
+      } else if (r.tab === "saving") {
         if (!r.source_account_id) missing.push("Dari Freespace");
-        if (!r.target_account_id) missing.push("Ke Tabungan");
-        if (!r.target_goal_id) missing.push("Alokasi");
-      } else if (r.kind === "transfer") {
-        if (!r.source_account_id) missing.push("Wadah Asal");
-        if (!r.target_account_id) missing.push("Wadah Tujuan");
-        const srcAcc = accountMap.get(r.source_account_id);
-        const tgtAcc = accountMap.get(r.target_account_id);
-        if (srcAcc?.type === "saving" && !r.source_goal_id) {
-          missing.push("Alokasi Asal");
-        }
-        if (tgtAcc?.type === "saving" && !r.target_goal_id) {
-          missing.push("Alokasi Tujuan");
-        }
-        if (
-          r.source_account_id &&
-          r.target_account_id &&
-          r.source_account_id === r.target_account_id &&
-          r.source_goal_id === r.target_goal_id
-        ) {
-          missing.push("Sumber & Tujuan harus beda");
+        if (!r.target_account_id) missing.push("Ke Wadah Tabungan");
+        if (!r.target_goal_id) missing.push("Alokasi Tabungan");
+      } else if (r.tab === "move") {
+        if (r.moveMode === "transfer_fs") {
+          if (!r.source_account_id) missing.push("Dari Wadah");
+          if (!r.target_account_id) missing.push("Ke Wadah");
+          if (
+            r.source_account_id &&
+            r.target_account_id &&
+            r.source_account_id === r.target_account_id
+          ) {
+            missing.push("Wadah harus beda");
+          }
+        } else if (r.moveMode === "transfer_sv") {
+          if (!r.source_account_id) missing.push("Wadah Asal");
+          if (!r.source_goal_id) missing.push("Alokasi Asal");
+          if (!r.target_account_id) missing.push("Wadah Tujuan");
+          if (!r.target_goal_id) missing.push("Alokasi Tujuan");
+          if (
+            r.source_account_id &&
+            r.target_account_id &&
+            r.source_goal_id &&
+            r.target_goal_id &&
+            r.source_account_id === r.target_account_id &&
+            r.source_goal_id === r.target_goal_id
+          ) {
+            missing.push("Sumber & tujuan harus beda");
+          }
+        } else {
+          if (!r.source_account_id) missing.push("Wadah Tabungan Asal");
+          if (!r.source_goal_id) missing.push("Alokasi Asal");
+          if (!r.target_account_id) missing.push("Wadah Freespace Tujuan");
         }
       }
       return missing;
@@ -504,24 +578,19 @@ export function BulkAiClient({
     let saving = 0;
     for (const r of selectedRows) {
       const amt = parseInt(r.amount.replace(/[^\d]/g, ""), 10) || 0;
-      if (r.kind === "expense") expense += amt;
-      else if (r.kind === "income") income += amt;
-      else if (r.kind === "saving_deposit") saving += amt;
+      if (r.tab === "expense") expense += amt;
+      else if (r.tab === "income") income += amt;
+      else if (r.tab === "saving") saving += amt;
     }
     return { expense, income, saving };
   }, [selectedRows]);
 
-  // Aggregate outgoing balance check per source account across selected rows
   const balanceWarnings = React.useMemo(() => {
     const outgoingByAccount = new Map<string, number>();
     for (const r of selectedRows) {
       const amt = parseInt(r.amount.replace(/[^\d]/g, ""), 10) || 0;
       if (amt <= 0 || !r.source_account_id) continue;
-      if (
-        r.kind === "expense" ||
-        r.kind === "saving_deposit" ||
-        r.kind === "transfer"
-      ) {
+      if (r.tab === "expense" || r.tab === "saving" || r.tab === "move") {
         outgoingByAccount.set(
           r.source_account_id,
           (outgoingByAccount.get(r.source_account_id) ?? 0) + amt
@@ -540,17 +609,16 @@ export function BulkAiClient({
     return warns;
   }, [selectedRows, accountMap]);
 
-  const allSelected =
-    rows.length > 0 && rows.every((r) => r.selected);
+  const allSelected = rows.length > 0 && rows.every((r) => r.selected);
 
   const handleBulkSubmit = async () => {
     if (selectedRows.length === 0) {
-      setErrorMsg("Centang minimal 1 baris transaksi untuk disimpan.");
+      setErrorMsg("Centang minimal 1 transaksi untuk disimpan.");
       return;
     }
     if (incompleteSelectedCount > 0) {
       setErrorMsg(
-        `Masih ada ${incompleteSelectedCount} baris yang kolom wajibnya belum lengkap. Lengkapi kolom bertanda kuning terlebih dahulu.`
+        `Masih ada ${incompleteSelectedCount} transaksi yang kolom wajibnya belum lengkap.`
       );
       return;
     }
@@ -574,18 +642,18 @@ export function BulkAiClient({
           const numericAmount = parseInt(r.amount.replace(/[^\d]/g, ""), 10);
           const chosenMember =
             members.find((m) => m.id === r.actor_value) ?? null;
-          const actorMemberId = chosenMember ? chosenMember.id : null;
-          const actorName = chosenMember
-            ? chosenMember.display_name
-            : r.actor_value === "bersama" || !r.actor_value
-              ? currentMember?.display_name ?? "Bersama"
-              : "Bersama";
-          const finalActorMemberId =
+          const actorMemberId =
             r.actor_value === "bersama"
               ? null
               : chosenMember
                 ? chosenMember.id
                 : currentMember?.id ?? null;
+          const actorName =
+            r.actor_value === "bersama"
+              ? "Bersama"
+              : chosenMember
+                ? chosenMember.display_name
+                : currentMember?.display_name ?? "Bersama";
 
           const encryptedDesc = await encryptField(r.description.trim());
           const trimmedNote = r.notes.trim();
@@ -594,14 +662,13 @@ export function BulkAiClient({
             : null;
 
           const srcAcc = accountMap.get(r.source_account_id);
-          const tgtAcc = accountMap.get(r.target_account_id);
 
           const base = {
             household_id: householdId,
             date: r.date,
             amount: numericAmount,
-            actor_member_id: actorMemberId ?? finalActorMemberId,
-            actor: r.actor_value === "bersama" ? "Bersama" : actorName,
+            actor_member_id: actorMemberId,
+            actor: actorName,
             created_by: user?.id ?? null,
             description: encryptedDesc,
             notes: encryptedNote,
@@ -613,7 +680,7 @@ export function BulkAiClient({
             saving_usage_status: null as SavingUsageStatus | null,
           };
 
-          if (r.kind === "expense") {
+          if (r.tab === "expense") {
             if (srcAcc?.type === "saving") {
               return {
                 ...base,
@@ -632,7 +699,7 @@ export function BulkAiClient({
             };
           }
 
-          if (r.kind === "income") {
+          if (r.tab === "income") {
             return {
               ...base,
               type: "income",
@@ -641,7 +708,7 @@ export function BulkAiClient({
             };
           }
 
-          if (r.kind === "saving_deposit") {
+          if (r.tab === "saving") {
             return {
               ...base,
               type: "saving_deposit",
@@ -651,16 +718,31 @@ export function BulkAiClient({
             };
           }
 
-          // transfer
+          // move (transfer_fs / transfer_sv / withdraw_sv)
+          if (r.moveMode === "transfer_fs") {
+            return {
+              ...base,
+              type: "transfer",
+              source_account_id: r.source_account_id,
+              target_account_id: r.target_account_id,
+            };
+          }
+          if (r.moveMode === "transfer_sv") {
+            return {
+              ...base,
+              type: "transfer",
+              source_account_id: r.source_account_id,
+              target_account_id: r.target_account_id,
+              source_goal_id: r.source_goal_id,
+              target_goal_id: r.target_goal_id,
+            };
+          }
           return {
             ...base,
             type: "transfer",
             source_account_id: r.source_account_id,
             target_account_id: r.target_account_id,
-            source_goal_id:
-              srcAcc?.type === "saving" ? r.source_goal_id || null : null,
-            target_goal_id:
-              tgtAcc?.type === "saving" ? r.target_goal_id || null : null,
+            source_goal_id: r.source_goal_id,
           };
         })
       );
@@ -674,7 +756,7 @@ export function BulkAiClient({
       setImages([]);
       setParseSummary(null);
       setSuccessMsg(
-        `Berhasil menyimpan ${savedCount} transaksi sekaligus! Semua saldo dan grafik otomatis diperbarui.`
+        `Berhasil menyimpan ${savedCount} transaksi sekaligus! Semua saldo otomatis diperbarui.`
       );
       markLedgerMutated();
       router.refresh();
@@ -685,297 +767,6 @@ export function BulkAiClient({
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const renderAccountGoalControls = (r: BulkDraftRow, missing: string[]) => {
-    const srcAcc = accountMap.get(r.source_account_id);
-    const tgtAcc = accountMap.get(r.target_account_id);
-    const warnClass = "border-[var(--saving-fill)] ring-1 ring-[var(--saving-fill)]/50";
-
-    if (r.kind === "expense") {
-      return (
-        <div className="space-y-1.5 min-w-[190px]">
-          <ShadcnSelect
-            value={r.source_account_id}
-            onValueChange={(v) => updateRow(r.localId, { source_account_id: v })}
-          >
-            <SelectTrigger
-              className={cn(
-                "h-9 text-xs",
-                missing.includes("Sumber Dana") && warnClass
-              )}
-            >
-              <SelectValue placeholder="Pilih sumber dana" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectLabel>Freespace</SelectLabel>
-                {freespaceAccounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    {a.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-              <SelectGroup>
-                <SelectLabel>Tabungan</SelectLabel>
-                {savingAccounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    [Tabungan] {a.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </ShadcnSelect>
-
-          {srcAcc?.type === "saving" ? (
-            <div className="grid grid-cols-1 gap-1.5">
-              <ShadcnSelect
-                value={r.source_goal_id}
-                onValueChange={(v) => updateRow(r.localId, { source_goal_id: v })}
-              >
-                <SelectTrigger
-                  className={cn(
-                    "h-8 text-[11px]",
-                    missing.includes("Alokasi Tabungan") && warnClass
-                  )}
-                >
-                  <SelectValue placeholder="Pilih alokasi tabungan" />
-                </SelectTrigger>
-                <SelectContent>
-                  {goals.map((g) => (
-                    <SelectItem key={g.id} value={g.id}>
-                      {g.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </ShadcnSelect>
-              <ShadcnSelect
-                value={r.saving_usage_status}
-                onValueChange={(v) =>
-                  updateRow(r.localId, {
-                    saving_usage_status: v as SavingUsageStatus,
-                  })
-                }
-              >
-                <SelectTrigger className="h-8 text-[11px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="habis_pakai">Habis Pakai</SelectItem>
-                  <SelectItem value="pinjam_sementara">Pinjam Sementara</SelectItem>
-                </SelectContent>
-              </ShadcnSelect>
-            </div>
-          ) : null}
-        </div>
-      );
-    }
-
-    if (r.kind === "income") {
-      return (
-        <div className="min-w-[190px]">
-          <ShadcnSelect
-            value={r.target_account_id}
-            onValueChange={(v) => updateRow(r.localId, { target_account_id: v })}
-          >
-            <SelectTrigger
-              className={cn(
-                "h-9 text-xs",
-                missing.includes("Wadah Tujuan") && warnClass
-              )}
-            >
-              <SelectValue placeholder="Masuk ke wadah..." />
-            </SelectTrigger>
-            <SelectContent>
-              {freespaceAccounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </ShadcnSelect>
-        </div>
-      );
-    }
-
-    if (r.kind === "saving_deposit") {
-      return (
-        <div className="space-y-1.5 min-w-[200px]">
-          <ShadcnSelect
-            value={r.source_account_id}
-            onValueChange={(v) => updateRow(r.localId, { source_account_id: v })}
-          >
-            <SelectTrigger
-              className={cn(
-                "h-8 text-[11px]",
-                missing.includes("Dari Freespace") && warnClass
-              )}
-            >
-              <SelectValue placeholder="Dari Freespace..." />
-            </SelectTrigger>
-            <SelectContent>
-              {freespaceAccounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </ShadcnSelect>
-          <ShadcnSelect
-            value={r.target_account_id}
-            onValueChange={(v) => updateRow(r.localId, { target_account_id: v })}
-          >
-            <SelectTrigger
-              className={cn(
-                "h-8 text-[11px]",
-                missing.includes("Ke Tabungan") && warnClass
-              )}
-            >
-              <SelectValue placeholder="Ke wadah tabungan..." />
-            </SelectTrigger>
-            <SelectContent>
-              {savingAccounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </ShadcnSelect>
-          <ShadcnSelect
-            value={r.target_goal_id}
-            onValueChange={(v) => updateRow(r.localId, { target_goal_id: v })}
-          >
-            <SelectTrigger
-              className={cn(
-                "h-8 text-[11px]",
-                missing.includes("Alokasi") && warnClass
-              )}
-            >
-              <SelectValue placeholder="Alokasi tujuan..." />
-            </SelectTrigger>
-            <SelectContent>
-              {goals.map((g) => (
-                <SelectItem key={g.id} value={g.id}>
-                  {g.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </ShadcnSelect>
-        </div>
-      );
-    }
-
-    // transfer
-    return (
-      <div className="space-y-1.5 min-w-[200px]">
-        <ShadcnSelect
-          value={r.source_account_id}
-          onValueChange={(v) => updateRow(r.localId, { source_account_id: v })}
-        >
-          <SelectTrigger
-            className={cn(
-              "h-8 text-[11px]",
-              missing.includes("Wadah Asal") && warnClass
-            )}
-          >
-            <SelectValue placeholder="Dari wadah..." />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectLabel>Freespace</SelectLabel>
-              {freespaceAccounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-            <SelectGroup>
-              <SelectLabel>Tabungan</SelectLabel>
-              {savingAccounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  [Tabungan] {a.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </ShadcnSelect>
-        {srcAcc?.type === "saving" ? (
-          <ShadcnSelect
-            value={r.source_goal_id}
-            onValueChange={(v) => updateRow(r.localId, { source_goal_id: v })}
-          >
-            <SelectTrigger
-              className={cn(
-                "h-8 text-[11px]",
-                missing.includes("Alokasi Asal") && warnClass
-              )}
-            >
-              <SelectValue placeholder="Alokasi asal..." />
-            </SelectTrigger>
-            <SelectContent>
-              {goals.map((g) => (
-                <SelectItem key={g.id} value={g.id}>
-                  {g.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </ShadcnSelect>
-        ) : null}
-        <ShadcnSelect
-          value={r.target_account_id}
-          onValueChange={(v) => updateRow(r.localId, { target_account_id: v })}
-        >
-          <SelectTrigger
-            className={cn(
-              "h-8 text-[11px]",
-              missing.includes("Wadah Tujuan") && warnClass
-            )}
-          >
-            <SelectValue placeholder="Ke wadah..." />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectLabel>Freespace</SelectLabel>
-              {freespaceAccounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-            <SelectGroup>
-              <SelectLabel>Tabungan</SelectLabel>
-              {savingAccounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  [Tabungan] {a.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </ShadcnSelect>
-        {tgtAcc?.type === "saving" ? (
-          <ShadcnSelect
-            value={r.target_goal_id}
-            onValueChange={(v) => updateRow(r.localId, { target_goal_id: v })}
-          >
-            <SelectTrigger
-              className={cn(
-                "h-8 text-[11px]",
-                missing.includes("Alokasi Tujuan") && warnClass
-              )}
-            >
-              <SelectValue placeholder="Alokasi tujuan..." />
-            </SelectTrigger>
-            <SelectContent>
-              {goals.map((g) => (
-                <SelectItem key={g.id} value={g.id}>
-                  {g.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </ShadcnSelect>
-        ) : null}
-      </div>
-    );
   };
 
   return (
@@ -993,15 +784,15 @@ export function BulkAiClient({
             </Link>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                Catat Massal AI & Scan Struk
+                Catat AI & Scan Struk
               </h1>
               <Badge variant={hasGeminiKey ? "income" : "saving"} className="gap-1">
                 <MdAutoAwesome className="h-3 w-3" aria-hidden="true" />
-                {hasGeminiKey ? "Gemini AI Siap" : "API Key Belum Diatur"}
+                {hasGeminiKey ? "AI Siap" : "API Key Belum Diatur"}
               </Badge>
             </div>
             <p className="text-xs text-[var(--text-muted)]">
-              Tempel catatan WhatsApp atau unggah foto struk belanja (otomatis dipecah per item). Kolom yang tidak tertulis dibiarkan kosong agar Anda pilih manual sebelum disimpan.
+              Tempel catatan WA atau unggah foto struk belanja, lalu cek hasilnya sebelum disimpan.
             </p>
           </div>
 
@@ -1014,19 +805,19 @@ export function BulkAiClient({
         </div>
       ) : null}
 
-      {/* Missing API Key Banner */}
+      {/* Missing API Key Setup Card */}
       {!hasGeminiKey ? (
-        <Card className="border-[var(--saving-fill)]/50 bg-[var(--saving-tint)]/40">
+        <Card className="border-[var(--saving-fill)]/50 bg-[var(--saving-tint)]/35">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm text-[var(--saving-text)]">
               <MdWarningAmber className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Gemini API Key Rumah Tangga Belum Diatur
+              Aktifkan Gemini API Key Rumah Tangga
             </CardTitle>
             <CardDescription>
               {!aiTableReady
                 ? "Tabel household_ai_settings belum dijalankan di Supabase SQL Editor."
                 : isAdmin
-                  ? "Masukkan Gemini API Key milik rumah tangga Anda di bawah ini (atau lewat menu Pengaturan) agar semua anggota bisa memakai fitur scan struk & catatan WA."
+                  ? "Masukkan Gemini API Key rumah tangga Anda di bawah ini agar semua anggota bisa memakai Catat AI."
                   : "Minta Admin rumah tangga Anda mengatur Gemini API Key di menu Pengaturan."}
             </CardDescription>
           </CardHeader>
@@ -1038,7 +829,7 @@ export function BulkAiClient({
               >
                 <Input
                   type="password"
-                  placeholder="Tempel Gemini API Key (dimulai dengan AIza...)"
+                  placeholder="Tempel Gemini API Key (AIza...)"
                   value={quickKeyInput}
                   onChange={(e) => setQuickKeyInput(e.target.value)}
                   className="flex-1 font-mono text-xs"
@@ -1056,7 +847,7 @@ export function BulkAiClient({
         </Card>
       ) : null}
 
-      {/* Feedback Alerts */}
+      {/* Alerts */}
       {errorMsg ? (
         <div
           role="alert"
@@ -1084,34 +875,61 @@ export function BulkAiClient({
         </div>
       ) : null}
 
-      {/* Step 1: Input Area (WA Text + Receipt Photos) */}
+      {/* Simple & Spacious Input Card */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2">
-            <MdReceiptLong className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-            1. Masukkan Catatan WA atau Foto Struk
-          </CardTitle>
-          <CardDescription>
-            Bisa tempel teks saja, foto struk saja (maks. 5 foto), atau keduanya sekaligus (misal foto struk + catatan &quot;bayar pakai GoPay&quot;). Anda juga bisa langsung tekan Ctrl+V / Cmd+V untuk menempel screenshot struk.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="p-4 sm:p-5 space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="bulk-wa-text">Catatan Teks / Pesan WhatsApp (Opsional jika upload struk)</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="bulk-wa-text" className="text-sm font-semibold text-[var(--text-primary)]">
+                Catatan Transaksi atau Foto Struk
+              </Label>
+              <span className="text-[11px] text-[var(--text-muted)] hidden sm:inline">
+                Bisa Ctrl+V / Cmd+V tempel gambar struk
+              </span>
+            </div>
             <textarea
               id="bulk-wa-text"
-              rows={4}
+              rows={7}
               value={noteText}
               onChange={(e) => setNoteText(e.target.value)}
               placeholder={
-                "Contoh:\n- Beli galon 22rb tunai\n- Kopi kenangan 28rb gopay\n- Bayar listrik 350rb bca\n- Nabung dana darurat 1jt dari bca ke bibit"
+                "Tempel catatan dari WA atau tulis bebas di sini...\n\nContoh:\n- Beli galon 22rb tunai\n- Kopi kenangan 28rb gopay\n- Bayar listrik 350rb bca\n- Nabung dana darurat 1jt dari bca ke bibit\n\nAtau unggah foto struk belanja di bawah (otomatis dipecah per item)."
               }
-              className="flex w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-fill)] resize-y"
+              className="flex min-h-[190px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]/50 px-3.5 py-3 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-fill)] resize-y"
             />
           </div>
 
-          {/* Photo Upload Controls */}
-          <div className="space-y-2.5">
+          {/* Attached Receipt Photos Preview */}
+          {images.length > 0 ? (
+            <div className="flex flex-wrap gap-2.5">
+              {images.map((im) => (
+                <div
+                  key={im.id}
+                  className="relative h-20 w-20 rounded-xl border border-[var(--border-default)] overflow-hidden bg-[var(--bg-subtle)]"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={im.previewUrl}
+                    alt={im.name}
+                    className="h-full w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setImages((prev) => prev.filter((x) => x.id !== im.id))
+                    }
+                    aria-label={`Hapus gambar ${im.name}`}
+                    className="absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white hover:bg-black"
+                  >
+                    <MdClose className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {/* Clean Action Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 border-t border-[var(--border-default)]/70">
             <div className="flex flex-wrap items-center gap-2">
               <input
                 ref={cameraInputRef}
@@ -1153,49 +971,18 @@ export function BulkAiClient({
                 onClick={() => fileInputRef.current?.click()}
               >
                 <MdUploadFile className="h-4 w-4" aria-hidden="true" />
-                Pilih Gambar ({images.length}/5)
+                Upload ({images.length}/5)
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setRows((prev) => [...prev, createEmptyRow()])}
+              >
+                <MdAdd className="h-4 w-4" aria-hidden="true" />
+                Form Kosong
               </Button>
             </div>
-
-            {images.length > 0 ? (
-              <div className="flex flex-wrap gap-2.5 pt-1">
-                {images.map((im) => (
-                  <div
-                    key={im.id}
-                    className="relative group h-20 w-20 rounded-xl border border-[var(--border-default)] overflow-hidden bg-[var(--bg-subtle)]"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={im.previewUrl}
-                      alt={im.name}
-                      className="h-full w-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setImages((prev) => prev.filter((x) => x.id !== im.id))
-                      }
-                      aria-label={`Hapus gambar ${im.name}`}
-                      className="absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
-                    >
-                      <MdClose className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setRows((prev) => [...prev, createEmptyRow()])}
-            >
-              <MdAdd className="h-4 w-4" aria-hidden="true" />
-              Tambah Baris Manual
-            </Button>
 
             <Button
               type="button"
@@ -1205,534 +992,916 @@ export function BulkAiClient({
                 (!noteText.trim() && images.length === 0)
               }
               onClick={() => void handleAnalyzeWithAI()}
+              className="w-full sm:w-auto"
             >
               <MdAutoAwesome className="h-4 w-4" aria-hidden="true" />
-              {parsing
-                ? "Gemini sedang membaca..."
-                : "Analisis dengan Gemini AI"}
+              {parsing ? "AI sedang membaca..." : "Baca dengan AI"}
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      {/* Step 2: Editable Bulk Review Table */}
+      {/* Step 2: Results formatted 1:1 like the Manual Transaction Form */}
       {rows.length > 0 ? (
-        <Card>
-          <CardHeader className="pb-3 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <CardTitle>
-                  2. Review & Lengkapi Transaksi ({selectedRows.length}/{rows.length} dipilih)
-                </CardTitle>
-                <CardDescription>
-                  {parseSummary ||
-                    "Periksa hasil pembacaan AI. Kolom berbingkai kuning wajib dilengkapi sebelum disimpan."}
-                </CardDescription>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {incompleteSelectedCount > 0 ? (
-                  <Badge variant="saving" className="gap-1">
-                    <MdWarningAmber className="h-3.5 w-3.5" aria-hidden="true" />
-                    {incompleteSelectedCount} baris perlu dilengkapi
-                  </Badge>
-                ) : selectedRows.length > 0 ? (
-                  <Badge variant="income" className="gap-1">
-                    <MdCheckCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    Siap disimpan
-                  </Badge>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setRows((prev) => [...prev, createEmptyRow()])}
-                >
-                  <MdAdd className="h-4 w-4" aria-hidden="true" />
-                  Baris Baru
-                </Button>
-              </div>
-            </div>
-
-            {/* Quick Mass-Fill Helper Bar */}
-            <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]/70 p-3 space-y-2">
-              <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                Isi Cepat Massal (untuk semua baris tercentang yang masih kosong):
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
-                <ShadcnSelect
-                  value={massAccountId}
-                  onValueChange={setMassAccountId}
-                >
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder="Pilih sumber dana..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectLabel>Freespace</SelectLabel>
-                      {freespaceAccounts.map((a) => (
-                        <SelectItem key={a.id} value={a.id}>
-                          {a.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                    <SelectGroup>
-                      <SelectLabel>Tabungan</SelectLabel>
-                      {savingAccounts.map((a) => (
-                        <SelectItem key={a.id} value={a.id}>
-                          [Tabungan] {a.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </ShadcnSelect>
-
-                <ShadcnSelect
-                  value={massActorValue}
-                  onValueChange={setMassActorValue}
-                >
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder="Pilih pelaku..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {members.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.display_name} (
-                        {FAMILY_ROLE_LABELS[m.family_role] ?? m.family_role})
-                      </SelectItem>
-                    ))}
-                    <SelectItem value="bersama">Bersama</SelectItem>
-                  </SelectContent>
-                </ShadcnSelect>
-
-                <Input
-                  type="date"
-                  aria-label="Tanggal massal"
-                  value={massDate}
-                  onChange={(e) => setMassDate(e.target.value)}
-                  className="h-9 text-xs"
-                />
-
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={!massAccountId && !massActorValue && !massDate}
-                    onClick={() => applyMassFill(false)}
-                    className="flex-1 h-9 text-xs"
+        <div className="space-y-4">
+          {/* Compact Top Review & Mass-Fill Bar */}
+          <Card>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Checkbox
+                    id="bulk-select-all"
+                    checked={allSelected}
+                    onCheckedChange={(checked) =>
+                      setRows((prev) =>
+                        prev.map((r) => ({ ...r, selected: Boolean(checked) }))
+                      )
+                    }
+                  />
+                  <label
+                    htmlFor="bulk-select-all"
+                    className="cursor-pointer space-y-0.5"
                   >
-                    <MdDoneAll className="h-3.5 w-3.5" aria-hidden="true" />
-                    Isi Kosong
-                  </Button>
+                    <p className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                      Hasil Pembacaan ({selectedRows.length}/{rows.length} transaksi dipilih)
+                    </p>
+                    {parseSummary ? (
+                      <p className="text-xs text-[var(--text-muted)]">
+                        {parseSummary}
+                      </p>
+                    ) : null}
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {incompleteSelectedCount > 0 ? (
+                    <Badge variant="saving" className="gap-1">
+                      <MdWarningAmber className="h-3.5 w-3.5" aria-hidden="true" />
+                      {incompleteSelectedCount} perlu dilengkapi
+                    </Badge>
+                  ) : selectedRows.length > 0 ? (
+                    <Badge variant="income" className="gap-1">
+                      <MdCheckCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      Semua siap disimpan
+                    </Badge>
+                  ) : null}
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={!massAccountId && !massActorValue && !massDate}
-                    onClick={() => applyMassFill(true)}
-                    className="h-9 text-xs"
-                    title="Timpa nilai pada semua baris tercentang"
+                    onClick={() => setRows((prev) => [...prev, createEmptyRow()])}
                   >
-                    Semua
+                    <MdAdd className="h-4 w-4" aria-hidden="true" />
+                    Tambah Item
                   </Button>
                 </div>
               </div>
-            </div>
 
-            {balanceWarnings.length > 0 ? (
-              <div
-                role="alert"
-                className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3 text-xs text-[var(--danger-text)] space-y-1"
-              >
-                {balanceWarnings.map((w, i) => (
-                  <p key={i}>{w}</p>
-                ))}
+              {/* Simple Mass-Fill Strip */}
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]/60 p-3 space-y-2">
+                <p className="text-[11px] font-medium text-[var(--text-secondary)]">
+                  Isi cepat sekaligus (untuk transaksi yang masih kosong):
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
+                  <ShadcnSelect
+                    value={massAccountId}
+                    onValueChange={setMassAccountId}
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Sumber Dana" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectLabel>Wadah Freespace (Belanja)</SelectLabel>
+                        {freespaceAccounts.map((a) => (
+                          <SelectItem key={a.id} value={a.id}>
+                            {a.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                      <SelectGroup>
+                        <SelectLabel>Wadah Tabungan</SelectLabel>
+                        {savingAccounts.map((a) => (
+                          <SelectItem key={a.id} value={a.id}>
+                            [Tabungan] {a.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </ShadcnSelect>
+
+                  <ShadcnSelect
+                    value={massActorValue}
+                    onValueChange={setMassActorValue}
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Pelaku Transaksi" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {members.map((m) => (
+                        <SelectItem key={m.id} value={m.id}>
+                          {m.display_name} (
+                          {FAMILY_ROLE_LABELS[m.family_role] ?? m.family_role})
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="bersama">Bersama</SelectItem>
+                    </SelectContent>
+                  </ShadcnSelect>
+
+                  <Input
+                    type="date"
+                    aria-label="Tanggal massal"
+                    value={massDate}
+                    onChange={(e) => setMassDate(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={!massAccountId && !massActorValue && !massDate}
+                      onClick={() => applyMassFill(false)}
+                      className="flex-1 h-9 text-xs"
+                    >
+                      <MdDoneAll className="h-3.5 w-3.5" aria-hidden="true" />
+                      Isi Kosong
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!massAccountId && !massActorValue && !massDate}
+                      onClick={() => applyMassFill(true)}
+                      className="h-9 text-xs"
+                      title="Terapkan ke semua transaksi yang dicentang"
+                    >
+                      Semua
+                    </Button>
+                  </div>
+                </div>
               </div>
-            ) : null}
-          </CardHeader>
 
-          <CardContent className="p-0">
-            {/* Desktop Table */}
-            <div className="hidden lg:block">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-[var(--bg-subtle)]/50 hover:bg-[var(--bg-subtle)]/50">
-                    <TableHead className="w-10 px-3">
+              {balanceWarnings.length > 0 ? (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint)] p-3 text-xs text-[var(--danger-text)] space-y-1"
+                >
+                  {balanceWarnings.map((w, i) => (
+                    <p key={i}>{w}</p>
+                  ))}
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          {/* Individual Manual-Form Style Cards (1-col on small, 2-col on wide desktop when >1 item) */}
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-4",
+              rows.length > 1 && "xl:grid-cols-2"
+            )}
+          >
+            {rows.map((r, idx) => {
+              const missing = r.selected ? getRowMissingFields(r) : [];
+              const warnClass =
+                "border-[var(--saving-fill)] ring-1 ring-[var(--saving-fill)]/50";
+              const srcAcc = accountMap.get(r.source_account_id);
+              const tgtAcc = accountMap.get(r.target_account_id);
+              const isExpenseFromSaving =
+                r.tab === "expense" && srcAcc?.type === "saving";
+              const descPlaceholder = getDescriptionPlaceholder(
+                r.tab,
+                r.moveMode,
+                isExpenseFromSaving
+              );
+
+              return (
+                <Card
+                  key={r.localId}
+                  className={cn(
+                    "transition-opacity",
+                    !r.selected && "opacity-55",
+                    r.selected &&
+                      missing.length > 0 &&
+                      "border-[var(--saving-fill)]/60"
+                  )}
+                >
+                  {/* Card Top Bar */}
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border-default)] px-4 sm:px-5 py-3">
+                    <label className="inline-flex cursor-pointer items-center gap-2.5 min-w-0">
                       <Checkbox
-                        aria-label="Pilih semua baris"
-                        checked={allSelected}
+                        checked={r.selected}
                         onCheckedChange={(checked) =>
-                          setRows((prev) =>
-                            prev.map((r) => ({ ...r, selected: Boolean(checked) }))
-                          )
+                          updateRow(r.localId, { selected: Boolean(checked) })
                         }
                       />
-                    </TableHead>
-                    <TableHead className="px-2.5 w-[132px]">Tanggal</TableHead>
-                    <TableHead className="px-2.5 w-[112px]">Jenis</TableHead>
-                    <TableHead className="px-2.5 min-w-[180px]">Deskripsi</TableHead>
-                    <TableHead className="px-2.5 w-[148px]">Nominal</TableHead>
-                    <TableHead className="px-2.5 min-w-[165px]">Kategori</TableHead>
-                    <TableHead className="px-2.5 min-w-[205px]">Wadah / Alokasi</TableHead>
-                    <TableHead className="px-2.5 w-[140px]">Pelaku</TableHead>
-                    <TableHead className="w-10 px-2 text-right">Hapus</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="text-xs">
-                  {rows.map((r) => {
-                    const missing = r.selected ? getRowMissingFields(r) : [];
-                    const warnClass =
-                      "border-[var(--saving-fill)] ring-1 ring-[var(--saving-fill)]/50";
-                    const catOptions =
-                      r.kind === "income"
-                        ? incomeCategories
-                        : r.kind === "expense"
-                          ? expenseCategories
-                          : [];
-
-                    return (
-                      <TableRow
-                        key={r.localId}
-                        className={cn(
-                          "align-top",
-                          !r.selected && "opacity-50"
-                        )}
-                      >
-                        <TableCell className="px-3 py-3 pt-4">
-                          <Checkbox
-                            aria-label={`Pilih baris ${r.description || "transaksi"}`}
-                            checked={r.selected}
-                            onCheckedChange={(checked) =>
-                              updateRow(r.localId, { selected: Boolean(checked) })
-                            }
-                          />
-                        </TableCell>
-                        <TableCell className="px-2.5 py-2.5">
-                          <Input
-                            type="date"
-                            value={r.date}
-                            onChange={(e) =>
-                              updateRow(r.localId, { date: e.target.value })
-                            }
-                            className="h-9 text-xs px-2"
-                          />
-                        </TableCell>
-                        <TableCell className="px-2.5 py-2.5">
-                          <ShadcnSelect
-                            value={r.kind}
-                            onValueChange={(v) =>
-                              handleRowKindChange(r.localId, v as BulkRowKind)
-                            }
-                          >
-                            <SelectTrigger className="h-9 text-xs">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="expense">Keluar</SelectItem>
-                              <SelectItem value="income">Masuk</SelectItem>
-                              <SelectItem value="saving_deposit">Nabung</SelectItem>
-                              <SelectItem value="transfer">Pindah</SelectItem>
-                            </SelectContent>
-                          </ShadcnSelect>
-                        </TableCell>
-                        <TableCell className="px-2.5 py-2.5 space-y-1">
-                          <Input
-                            value={r.description}
-                            onChange={(e) =>
-                              updateRow(r.localId, { description: e.target.value })
-                            }
-                            placeholder="Nama item / deskripsi"
-                            className={cn(
-                              "h-9 text-xs",
-                              missing.includes("Deskripsi") && warnClass
-                            )}
-                          />
-                          <Input
-                            value={r.notes}
-                            onChange={(e) =>
-                              updateRow(r.localId, { notes: e.target.value })
-                            }
-                            placeholder="Catatan / nama toko (opsional)"
-                            className="h-7 text-[11px] text-[var(--text-muted)]"
-                          />
-                          {r.confidence_note ? (
-                            <p className="text-[10px] text-[var(--saving-text)]">
-                              AI: {r.confidence_note}
-                            </p>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="px-2.5 py-2.5">
-                          <CurrencyInput
-                            value={r.amount}
-                            placeholder=""
-                            onValueChange={(val) =>
-                              updateRow(r.localId, { amount: val })
-                            }
-                            className={cn(
-                              "h-9 text-xs",
-                              missing.includes("Nominal") && warnClass
-                            )}
-                          />
-                        </TableCell>
-                        <TableCell className="px-2.5 py-2.5">
-                          {r.kind === "expense" || r.kind === "income" ? (
-                            <SearchableSelect
-                              value={r.category_id}
-                              onValueChange={(v) =>
-                                updateRow(r.localId, { category_id: v })
-                              }
-                              options={catOptions.map((c) => ({
-                                value: c.id,
-                                label: c.name,
-                              }))}
-                              placeholder="Pilih kategori"
-                              searchPlaceholder="Cari kategori..."
-                              className={cn(
-                                "h-9 text-xs",
-                                missing.includes("Kategori") && warnClass
-                              )}
-                            />
-                          ) : (
-                            <span className="inline-block pt-2 text-[11px] text-[var(--text-muted)]">
-                              -
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="px-2.5 py-2.5">
-                          {renderAccountGoalControls(r, missing)}
-                        </TableCell>
-                        <TableCell className="px-2.5 py-2.5">
-                          <ShadcnSelect
-                            value={r.actor_value}
-                            onValueChange={(v) =>
-                              updateRow(r.localId, { actor_value: v })
-                            }
-                          >
-                            <SelectTrigger className="h-9 text-xs">
-                              <SelectValue
-                                placeholder={
-                                  currentMember?.display_name || "Bersama"
-                                }
-                              />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {members.map((m) => (
-                                <SelectItem key={m.id} value={m.id}>
-                                  {m.display_name}
-                                </SelectItem>
-                              ))}
-                              <SelectItem value="bersama">Bersama</SelectItem>
-                            </SelectContent>
-                          </ShadcnSelect>
-                        </TableCell>
-                        <TableCell className="px-2 py-2.5 text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => removeRow(r.localId)}
-                            aria-label="Hapus baris"
-                            className="h-8 w-8 min-h-0 text-[var(--text-muted)] hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
-                          >
-                            <MdDeleteOutline className="h-4 w-4" aria-hidden="true" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-
-            {/* Mobile Editable Cards */}
-            <div className="lg:hidden divide-y divide-[var(--border-default)]">
-              {rows.map((r, idx) => {
-                const missing = r.selected ? getRowMissingFields(r) : [];
-                const warnClass =
-                  "border-[var(--saving-fill)] ring-1 ring-[var(--saving-fill)]/50";
-                const catOptions =
-                  r.kind === "income"
-                    ? incomeCategories
-                    : r.kind === "expense"
-                      ? expenseCategories
-                      : [];
-                return (
-                  <div
-                    key={r.localId}
-                    className={cn(
-                      "p-4 space-y-3",
-                      !r.selected && "opacity-55"
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-                        <Checkbox
-                          checked={r.selected}
-                          onCheckedChange={(checked) =>
-                            updateRow(r.localId, { selected: Boolean(checked) })
-                          }
-                        />
-                        <span>Baris #{idx + 1}</span>
-                        {missing.length > 0 ? (
+                      <span className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                        Transaksi #{idx + 1}
+                      </span>
+                      {r.selected ? (
+                        missing.length > 0 ? (
                           <Badge variant="saving" className="text-[10px]">
-                            Perlu dilengkapi
+                            Lengkapi: {missing.slice(0, 2).join(", ")}
+                            {missing.length > 2 ? ` +${missing.length - 2}` : ""}
                           </Badge>
-                        ) : null}
-                      </label>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeRow(r.localId)}
-                        aria-label="Hapus baris"
-                        className="h-8 w-8 min-h-0 text-[var(--text-muted)] hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
-                      >
-                        <MdDeleteOutline className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                    </div>
+                        ) : (
+                          <Badge variant="income" className="text-[10px]">
+                            Lengkap
+                          </Badge>
+                        )
+                      ) : (
+                        <Badge variant="neutral" className="text-[10px]">
+                          Dilewati
+                        </Badge>
+                      )}
+                    </label>
 
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div className="space-y-1">
-                        <Label>Jenis</Label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeRow(r.localId)}
+                      aria-label={`Hapus transaksi ${idx + 1}`}
+                      className="h-8 w-8 min-h-0 text-[var(--text-muted)] hover:bg-[var(--danger-tint)] hover:text-[var(--danger-text)]"
+                    >
+                      <MdDeleteOutline className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+
+                  {/* Card Body: Exact same order & labels as Manual Form */}
+                  <CardContent className="p-4 sm:p-5 space-y-4">
+                    {/* 1. Jenis Transaksi Tabs */}
+                    <Tabs
+                      value={r.tab}
+                      onValueChange={(v) =>
+                        handleRowTabChange(r.localId, v as BulkTab)
+                      }
+                    >
+                      <TabsList
+                        aria-label={`Jenis transaksi #${idx + 1}`}
+                        className="grid w-full grid-cols-4 gap-1"
+                      >
+                        {TAB_ITEMS.map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <TabsTrigger
+                              key={item.id}
+                              value={item.id}
+                              className="py-2 text-xs"
+                            >
+                              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                              {item.label}
+                            </TabsTrigger>
+                          );
+                        })}
+                      </TabsList>
+                    </Tabs>
+
+                    {/* 2. Jenis Pindah (only when tab === "move") */}
+                    {r.tab === "move" ? (
+                      <div className="space-y-1.5">
+                        <Label>Jenis Pindah</Label>
                         <ShadcnSelect
-                          value={r.kind}
+                          value={r.moveMode}
                           onValueChange={(v) =>
-                            handleRowKindChange(r.localId, v as BulkRowKind)
+                            handleRowMoveModeChange(r.localId, v as MoveMode)
                           }
                         >
-                          <SelectTrigger className="h-9 text-xs">
-                            <SelectValue />
+                          <SelectTrigger>
+                            <SelectValue placeholder="Pilih jenis pindah" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="expense">Keluar</SelectItem>
-                            <SelectItem value="income">Masuk</SelectItem>
-                            <SelectItem value="saving_deposit">Nabung</SelectItem>
-                            <SelectItem value="transfer">Pindah</SelectItem>
+                            <SelectItem value="transfer_fs">
+                              Pindah Antar Freespace (mis. Bank ke Tunai)
+                            </SelectItem>
+                            <SelectItem value="transfer_sv">
+                              Pindah Antar Tabungan (Wadah &amp; Alokasi)
+                            </SelectItem>
+                            <SelectItem value="withdraw_sv">
+                              Tabungan ke Freespace (Ambil Tabungan)
+                            </SelectItem>
                           </SelectContent>
                         </ShadcnSelect>
                       </div>
-                      <div className="space-y-1">
-                        <Label>Tanggal</Label>
+                    ) : null}
+
+                    {/* 3. Tanggal & Nominal */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`b-date-${r.localId}`}>Tanggal</Label>
                         <Input
+                          id={`b-date-${r.localId}`}
                           type="date"
                           value={r.date}
                           onChange={(e) =>
                             updateRow(r.localId, { date: e.target.value })
                           }
-                          className="h-9 text-xs"
+                          className={cn(missing.includes("Tanggal") && warnClass)}
                         />
                       </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="space-y-1">
-                        <Label>Deskripsi</Label>
-                        <Input
-                          value={r.description}
-                          onChange={(e) =>
-                            updateRow(r.localId, { description: e.target.value })
-                          }
-                          placeholder="Nama item / deskripsi"
-                          className={cn(
-                            "h-9 text-xs",
-                            missing.includes("Deskripsi") && warnClass
-                          )}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label>Nominal</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`b-amount-${r.localId}`}>Nominal</Label>
                         <CurrencyInput
-                          value={r.amount}
+                          id={`b-amount-${r.localId}`}
                           placeholder=""
+                          value={r.amount}
                           onValueChange={(val) =>
                             updateRow(r.localId, { amount: val })
                           }
-                          className={cn(
-                            "h-9 text-xs",
-                            missing.includes("Nominal") && warnClass
-                          )}
+                          className={cn(missing.includes("Nominal") && warnClass)}
                         />
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {r.kind === "expense" || r.kind === "income" ? (
-                        <div className="space-y-1">
-                          <Label>Kategori</Label>
+                    {/* 4. Account / Category / Goal fields per tab (identical to Manual Form) */}
+                    {r.tab === "expense" ? (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div className="space-y-1.5">
+                            <Label>Sumber Dana (Freespace / Tabungan)</Label>
+                            <ShadcnSelect
+                              value={r.source_account_id}
+                              onValueChange={(v) =>
+                                updateRow(r.localId, { source_account_id: v })
+                              }
+                            >
+                              <SelectTrigger
+                                className={cn(
+                                  missing.includes("Sumber Dana") && warnClass
+                                )}
+                              >
+                                <SelectValue placeholder="Pilih sumber dana" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectGroup>
+                                  <SelectLabel>Wadah Freespace (Belanja)</SelectLabel>
+                                  {freespaceAccounts.map((a) => (
+                                    <SelectItem key={a.id} value={a.id}>
+                                      {a.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                                <SelectGroup>
+                                  <SelectLabel>
+                                    Wadah Tabungan (Otomatis potong tabungan)
+                                  </SelectLabel>
+                                  {savingAccounts.map((a) => (
+                                    <SelectItem key={a.id} value={a.id}>
+                                      [Tabungan] {a.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              </SelectContent>
+                            </ShadcnSelect>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <Label>Kategori Pengeluaran</Label>
+                            <SearchableSelect
+                              value={r.category_id}
+                              onValueChange={(v) =>
+                                updateRow(r.localId, { category_id: v })
+                              }
+                              options={expenseCategories.map((c) => ({
+                                value: c.id,
+                                label: c.name,
+                              }))}
+                              placeholder="Pilih kategori"
+                              searchPlaceholder="Cari kategori pengeluaran..."
+                              ariaLabel="Kategori Pengeluaran"
+                              className={cn(
+                                missing.includes("Kategori") && warnClass
+                              )}
+                            />
+                          </div>
+                        </div>
+
+                        {isExpenseFromSaving ? (
+                          <div className="rounded-xl border border-[var(--saving-fill)]/40 bg-[var(--saving-tint)] p-3.5 space-y-2.5">
+                            <p className="text-xs font-medium text-[var(--saving-text)]">
+                              Belanja dari Tabungan: otomatis tercatat sebagai pengeluaran sekaligus memotong alokasi tabungan.
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <Label>Alokasi yang Dipakai</Label>
+                                <ShadcnSelect
+                                  value={r.source_goal_id}
+                                  onValueChange={(v) =>
+                                    updateRow(r.localId, { source_goal_id: v })
+                                  }
+                                >
+                                  <SelectTrigger
+                                    className={cn(
+                                      missing.includes("Alokasi Tabungan") &&
+                                        warnClass
+                                    )}
+                                  >
+                                    <SelectValue placeholder="Pilih alokasi" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {goals.map((g) => (
+                                      <SelectItem key={g.id} value={g.id}>
+                                        {g.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </ShadcnSelect>
+                              </div>
+                              <div className="space-y-1">
+                                <Label>Status Pemakaian</Label>
+                                <ShadcnSelect
+                                  value={r.saving_usage_status}
+                                  onValueChange={(v) =>
+                                    updateRow(r.localId, {
+                                      saving_usage_status: v as SavingUsageStatus,
+                                    })
+                                  }
+                                >
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="habis_pakai">
+                                      Habis Pakai
+                                    </SelectItem>
+                                    <SelectItem value="pinjam_sementara">
+                                      Pinjam Sementara
+                                    </SelectItem>
+                                  </SelectContent>
+                                </ShadcnSelect>
+                              </div>
+                            </div>
+                          </div>
+                        ) : null}
+                      </>
+                    ) : null}
+
+                    {r.tab === "income" ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div className="space-y-1.5">
+                          <Label>Masuk ke Wadah Freespace</Label>
+                          <ShadcnSelect
+                            value={r.target_account_id}
+                            onValueChange={(v) =>
+                              updateRow(r.localId, { target_account_id: v })
+                            }
+                          >
+                            <SelectTrigger
+                              className={cn(
+                                missing.includes("Wadah Tujuan") && warnClass
+                              )}
+                            >
+                              <SelectValue placeholder="Pilih wadah tujuan" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {freespaceAccounts.map((a) => (
+                                <SelectItem key={a.id} value={a.id}>
+                                  {a.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </ShadcnSelect>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Kategori Pendapatan</Label>
                           <SearchableSelect
                             value={r.category_id}
                             onValueChange={(v) =>
                               updateRow(r.localId, { category_id: v })
                             }
-                            options={catOptions.map((c) => ({
+                            options={incomeCategories.map((c) => ({
                               value: c.id,
                               label: c.name,
                             }))}
                             placeholder="Pilih kategori"
-                            searchPlaceholder="Cari kategori..."
+                            searchPlaceholder="Cari kategori pendapatan..."
+                            ariaLabel="Kategori Pendapatan"
                             className={cn(
-                              "h-9 text-xs",
                               missing.includes("Kategori") && warnClass
                             )}
                           />
                         </div>
-                      ) : null}
-
-                      <div className="space-y-1">
-                        <Label>Wadah / Alokasi</Label>
-                        {renderAccountGoalControls(r, missing)}
                       </div>
-                    </div>
+                    ) : null}
 
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div className="space-y-1">
-                        <Label>Pelaku</Label>
+                    {r.tab === "saving" ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="space-y-1.5">
+                          <Label>Dari Freespace</Label>
+                          <ShadcnSelect
+                            value={r.source_account_id}
+                            onValueChange={(v) =>
+                              updateRow(r.localId, { source_account_id: v })
+                            }
+                          >
+                            <SelectTrigger
+                              className={cn(
+                                missing.includes("Dari Freespace") && warnClass
+                              )}
+                            >
+                              <SelectValue placeholder="Pilih asal" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {freespaceAccounts.map((a) => (
+                                <SelectItem key={a.id} value={a.id}>
+                                  {a.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </ShadcnSelect>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Ke Wadah Tabungan</Label>
+                          <ShadcnSelect
+                            value={r.target_account_id}
+                            onValueChange={(v) =>
+                              updateRow(r.localId, { target_account_id: v })
+                            }
+                          >
+                            <SelectTrigger
+                              className={cn(
+                                missing.includes("Ke Wadah Tabungan") && warnClass
+                              )}
+                            >
+                              <SelectValue placeholder="Pilih wadah" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {savingAccounts.map((a) => (
+                                <SelectItem key={a.id} value={a.id}>
+                                  {a.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </ShadcnSelect>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Alokasi Tabungan</Label>
+                          <ShadcnSelect
+                            value={r.target_goal_id}
+                            onValueChange={(v) =>
+                              updateRow(r.localId, { target_goal_id: v })
+                            }
+                          >
+                            <SelectTrigger
+                              className={cn(
+                                missing.includes("Alokasi Tabungan") && warnClass
+                              )}
+                            >
+                              <SelectValue placeholder="Pilih alokasi" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {goals.map((g) => (
+                                <SelectItem key={g.id} value={g.id}>
+                                  {g.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </ShadcnSelect>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {r.tab === "move" ? (
+                      r.moveMode === "transfer_fs" ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div className="space-y-1.5">
+                            <Label>Dari Wadah Freespace</Label>
+                            <ShadcnSelect
+                              value={r.source_account_id}
+                              onValueChange={(v) =>
+                                updateRow(r.localId, { source_account_id: v })
+                              }
+                            >
+                              <SelectTrigger
+                                className={cn(
+                                  missing.includes("Dari Wadah") && warnClass
+                                )}
+                              >
+                                <SelectValue placeholder="Pilih wadah asal" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {freespaceAccounts.map((a) => (
+                                  <SelectItem key={a.id} value={a.id}>
+                                    {a.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </ShadcnSelect>
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label>Ke Wadah Freespace</Label>
+                            <ShadcnSelect
+                              value={r.target_account_id}
+                              onValueChange={(v) =>
+                                updateRow(r.localId, { target_account_id: v })
+                              }
+                            >
+                              <SelectTrigger
+                                className={cn(
+                                  missing.includes("Ke Wadah") && warnClass
+                                )}
+                              >
+                                <SelectValue placeholder="Pilih wadah tujuan" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {freespaceAccounts.map((a) => (
+                                  <SelectItem key={a.id} value={a.id}>
+                                    {a.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </ShadcnSelect>
+                          </div>
+                        </div>
+                      ) : r.moveMode === "transfer_sv" ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3 space-y-2.5">
+                            <p className="text-xs font-semibold text-[var(--text-primary)]">
+                              Sumber Tabungan
+                            </p>
+                            <div className="space-y-1">
+                              <Label>Wadah Tabungan Asal</Label>
+                              <ShadcnSelect
+                                value={r.source_account_id}
+                                onValueChange={(v) =>
+                                  updateRow(r.localId, { source_account_id: v })
+                                }
+                              >
+                                <SelectTrigger
+                                  className={cn(
+                                    missing.includes("Wadah Asal") && warnClass
+                                  )}
+                                >
+                                  <SelectValue placeholder="Pilih wadah tabungan" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {savingAccounts.map((a) => (
+                                    <SelectItem key={a.id} value={a.id}>
+                                      {a.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </ShadcnSelect>
+                            </div>
+                            <div className="space-y-1">
+                              <Label>Alokasi Asal</Label>
+                              <ShadcnSelect
+                                value={r.source_goal_id}
+                                onValueChange={(v) =>
+                                  updateRow(r.localId, { source_goal_id: v })
+                                }
+                              >
+                                <SelectTrigger
+                                  className={cn(
+                                    missing.includes("Alokasi Asal") && warnClass
+                                  )}
+                                >
+                                  <SelectValue placeholder="Pilih alokasi asal" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {goals.map((g) => (
+                                    <SelectItem key={g.id} value={g.id}>
+                                      {g.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </ShadcnSelect>
+                            </div>
+                          </div>
+
+                          <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3 space-y-2.5">
+                            <p className="text-xs font-semibold text-[var(--text-primary)]">
+                              Tujuan Tabungan
+                            </p>
+                            <div className="space-y-1">
+                              <Label>Wadah Tabungan Tujuan</Label>
+                              <ShadcnSelect
+                                value={r.target_account_id}
+                                onValueChange={(v) =>
+                                  updateRow(r.localId, { target_account_id: v })
+                                }
+                              >
+                                <SelectTrigger
+                                  className={cn(
+                                    missing.includes("Wadah Tujuan") && warnClass
+                                  )}
+                                >
+                                  <SelectValue placeholder="Pilih wadah tujuan" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {savingAccounts.map((a) => (
+                                    <SelectItem key={a.id} value={a.id}>
+                                      {a.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </ShadcnSelect>
+                            </div>
+                            <div className="space-y-1">
+                              <Label>Alokasi Tujuan</Label>
+                              <ShadcnSelect
+                                value={r.target_goal_id}
+                                onValueChange={(v) =>
+                                  updateRow(r.localId, { target_goal_id: v })
+                                }
+                              >
+                                <SelectTrigger
+                                  className={cn(
+                                    missing.includes("Alokasi Tujuan") &&
+                                      warnClass
+                                  )}
+                                >
+                                  <SelectValue placeholder="Pilih alokasi tujuan" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {goals.map((g) => (
+                                    <SelectItem key={g.id} value={g.id}>
+                                      {g.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </ShadcnSelect>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3 space-y-2.5">
+                            <p className="text-xs font-semibold text-[var(--text-primary)]">
+                              Sumber Tabungan
+                            </p>
+                            <div className="space-y-1">
+                              <Label>Wadah Tabungan Asal</Label>
+                              <ShadcnSelect
+                                value={r.source_account_id}
+                                onValueChange={(v) =>
+                                  updateRow(r.localId, { source_account_id: v })
+                                }
+                              >
+                                <SelectTrigger
+                                  className={cn(
+                                    missing.includes("Wadah Tabungan Asal") &&
+                                      warnClass
+                                  )}
+                                >
+                                  <SelectValue placeholder="Pilih wadah tabungan" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {savingAccounts.map((a) => (
+                                    <SelectItem key={a.id} value={a.id}>
+                                      {a.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </ShadcnSelect>
+                            </div>
+                            <div className="space-y-1">
+                              <Label>Alokasi Asal</Label>
+                              <ShadcnSelect
+                                value={r.source_goal_id}
+                                onValueChange={(v) =>
+                                  updateRow(r.localId, { source_goal_id: v })
+                                }
+                              >
+                                <SelectTrigger
+                                  className={cn(
+                                    missing.includes("Alokasi Asal") && warnClass
+                                  )}
+                                >
+                                  <SelectValue placeholder="Pilih alokasi asal" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {goals.map((g) => (
+                                    <SelectItem key={g.id} value={g.id}>
+                                      {g.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </ShadcnSelect>
+                            </div>
+                          </div>
+                          <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3 space-y-2.5">
+                            <p className="text-xs font-semibold text-[var(--text-primary)]">
+                              Tujuan Freespace
+                            </p>
+                            <div className="space-y-1">
+                              <Label>Wadah Freespace Tujuan</Label>
+                              <ShadcnSelect
+                                value={r.target_account_id}
+                                onValueChange={(v) =>
+                                  updateRow(r.localId, { target_account_id: v })
+                                }
+                              >
+                                <SelectTrigger
+                                  className={cn(
+                                    missing.includes("Wadah Freespace Tujuan") &&
+                                      warnClass
+                                  )}
+                                >
+                                  <SelectValue placeholder="Pilih wadah Freespace" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {freespaceAccounts.map((a) => (
+                                    <SelectItem key={a.id} value={a.id}>
+                                      {a.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </ShadcnSelect>
+                            </div>
+                            {tgtAcc ? (
+                              <p className="text-[11px] text-[var(--text-muted)]">
+                                Saldo saat ini:{" "}
+                                <span className="font-medium tabular-nums text-[var(--text-secondary)]">
+                                  {formatIDR(tgtAcc.balance)}
+                                </span>
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+                      )
+                    ) : null}
+
+                    {/* 5. Deskripsi & Pelaku Transaksi (exact same 7:5 grid as Manual Form) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                      <div className="sm:col-span-7 space-y-1.5">
+                        <Label htmlFor={`b-desc-${r.localId}`}>Deskripsi</Label>
+                        <Input
+                          id={`b-desc-${r.localId}`}
+                          placeholder={descPlaceholder}
+                          value={r.description}
+                          onChange={(e) =>
+                            updateRow(r.localId, { description: e.target.value })
+                          }
+                          className={cn(
+                            missing.includes("Deskripsi") && warnClass
+                          )}
+                        />
+                      </div>
+                      <div className="sm:col-span-5 space-y-1.5">
+                        <Label>Pelaku Transaksi</Label>
                         <ShadcnSelect
                           value={r.actor_value}
                           onValueChange={(v) =>
                             updateRow(r.localId, { actor_value: v })
                           }
                         >
-                          <SelectTrigger className="h-9 text-xs">
+                          <SelectTrigger>
                             <SelectValue
                               placeholder={
-                                currentMember?.display_name || "Bersama"
+                                currentMember?.display_name || "Pilih pelaku"
                               }
                             />
                           </SelectTrigger>
                           <SelectContent>
                             {members.map((m) => (
                               <SelectItem key={m.id} value={m.id}>
-                                {m.display_name}
+                                {m.display_name} (
+                                {FAMILY_ROLE_LABELS[m.family_role] ??
+                                  m.family_role}
+                                )
                               </SelectItem>
                             ))}
                             <SelectItem value="bersama">Bersama</SelectItem>
                           </SelectContent>
                         </ShadcnSelect>
                       </div>
-                      <div className="space-y-1">
-                        <Label>Catatan</Label>
-                        <Input
-                          value={r.notes}
-                          onChange={(e) =>
-                            updateRow(r.localId, { notes: e.target.value })
-                          }
-                          placeholder="Nama toko (opsional)"
-                          className="h-9 text-xs"
-                        />
-                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
 
-            {/* Footer Totals & Submit CTA */}
-            <div className="border-t border-[var(--border-default)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--bg-canvas)]/40">
+                    {/* 6. Catatan (Opsional) */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`b-notes-${r.localId}`}>
+                        Catatan (Opsional)
+                      </Label>
+                      <Input
+                        id={`b-notes-${r.localId}`}
+                        placeholder="Keterangan tambahan jika perlu"
+                        value={r.notes}
+                        onChange={(e) =>
+                          updateRow(r.localId, { notes: e.target.value })
+                        }
+                      />
+                      {r.confidence_note ? (
+                        <p className="text-[11px] text-[var(--saving-text)]">
+                          Catatan AI: {r.confidence_note}
+                        </p>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* Bottom Summary & Save Bar */}
+          <Card>
+            <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                 {totals.expense > 0 ? (
                   <span className="text-[var(--text-secondary)]">
-                    Keluar:{" "}
+                    Total Keluar:{" "}
                     <strong className="font-semibold text-[var(--expense-text)] tabular-nums">
                       {formatIDR(totals.expense)}
                     </strong>
@@ -1740,7 +1909,7 @@ export function BulkAiClient({
                 ) : null}
                 {totals.income > 0 ? (
                   <span className="text-[var(--text-secondary)]">
-                    Masuk:{" "}
+                    Total Masuk:{" "}
                     <strong className="font-semibold text-[var(--accent-text)] tabular-nums">
                       {formatIDR(totals.income)}
                     </strong>
@@ -1748,7 +1917,7 @@ export function BulkAiClient({
                 ) : null}
                 {totals.saving > 0 ? (
                   <span className="text-[var(--text-secondary)]">
-                    Nabung:{" "}
+                    Total Nabung:{" "}
                     <strong className="font-semibold text-[var(--saving-text)] tabular-nums">
                       {formatIDR(totals.saving)}
                     </strong>
@@ -1763,7 +1932,7 @@ export function BulkAiClient({
                   size="sm"
                   disabled={submitting}
                   onClick={() => {
-                    if (window.confirm("Kosongkan semua baris draft ini?")) {
+                    if (window.confirm("Kosongkan semua hasil pembacaan ini?")) {
                       setRows([]);
                       setParseSummary(null);
                     }
@@ -1787,9 +1956,9 @@ export function BulkAiClient({
                     : `Simpan ${selectedRows.length} Transaksi`}
                 </Button>
               </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
       ) : null}
     </div>
   );
