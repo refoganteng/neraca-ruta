@@ -1,7 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { decryptText, encryptText, isEncryptedText } from "@/lib/crypto";
+import {
+  decryptAmountValue,
+  decryptText,
+  encryptAmountValue,
+  encryptText,
+  isEncryptedText,
+} from "@/lib/crypto";
 
 const STORAGE_PREFIX = "neruta-e2ee-pass:";
 const CRYPTO_EVENT = "neruta:crypto-changed";
@@ -37,6 +43,8 @@ interface CryptoContextValue {
   clearPassphrase: () => void;
   encryptField: (plain: string) => Promise<string>;
   decryptField: (value: string | null | undefined) => Promise<string>;
+  encryptAmount: (amount: number) => Promise<{ amount: number; amount_enc: string | null }>;
+  decryptAmount: (amount: number, amountEnc?: string | null) => Promise<number>;
 }
 
 const CryptoContext = React.createContext<CryptoContextValue | null>(null);
@@ -97,6 +105,29 @@ export function CryptoProvider({
     [householdId, passphrase]
   );
 
+  const encryptAmount = React.useCallback(
+    async (
+      amount: number
+    ): Promise<{ amount: number; amount_enc: string | null }> => {
+      const clean = Math.round(Number(amount || 0));
+      if (isSuperAdmin || !passphrase) {
+        return { amount: clean, amount_enc: null };
+      }
+      return encryptAmountValue(clean, passphrase, householdId);
+    },
+    [householdId, isSuperAdmin, passphrase]
+  );
+
+  const decryptAmount = React.useCallback(
+    async (amount: number, amountEnc?: string | null): Promise<number> => {
+      if (!amountEnc || !isEncryptedText(amountEnc)) {
+        return Number(amount || 0);
+      }
+      return decryptAmountValue(amount, amountEnc, passphrase, householdId);
+    },
+    [householdId, passphrase]
+  );
+
   const value = React.useMemo<CryptoContextValue>(
     () => ({
       householdId,
@@ -107,6 +138,8 @@ export function CryptoProvider({
       clearPassphrase,
       encryptField,
       decryptField,
+      encryptAmount,
+      decryptAmount,
     }),
     [
       householdId,
@@ -117,6 +150,8 @@ export function CryptoProvider({
       clearPassphrase,
       encryptField,
       decryptField,
+      encryptAmount,
+      decryptAmount,
     ]
   );
 
@@ -137,6 +172,8 @@ export function useHouseholdCrypto(): CryptoContextValue {
       clearPassphrase: () => {},
       encryptField: async (p) => p,
       decryptField: async (v) => v ?? "",
+      encryptAmount: async (a) => ({ amount: Math.round(Number(a || 0)), amount_enc: null }),
+      decryptAmount: async (a) => Number(a || 0),
     };
   }
   return ctx;

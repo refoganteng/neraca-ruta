@@ -26,6 +26,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label, Skeleton } from "@/components/ui/primitives";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
+import { useE2eeLedger } from "@/components/crypto/e2ee-ledger-provider";
 import { isEncryptedText } from "@/lib/crypto";
 import type {
   AccountWithBalance,
@@ -80,10 +81,13 @@ function getPresetRange(preset: Exclude<PeriodPreset, "custom">): {
 export function ReportsClient({
   householdId,
   householdName,
-  accounts,
-  goals,
+  accounts: initialAccounts,
+  goals: initialGoals,
 }: ReportsClientProps) {
-  const { passphrase, decryptField } = useHouseholdCrypto();
+  const { passphrase, decryptField, decryptAmount } = useHouseholdCrypto();
+  const ledger = useE2eeLedger();
+  const accounts = ledger?.enabled && ledger.ready ? ledger.accounts : initialAccounts;
+  const goals = ledger?.enabled && ledger.ready ? ledger.goals : initialGoals;
   const [preset, setPreset] = React.useState<PeriodPreset>("month");
   const initialMonth = React.useMemo(() => getPresetRange("month"), []);
   const [customStart, setCustomStart] = React.useState(initialMonth.start);
@@ -138,7 +142,7 @@ export function ReportsClient({
           const { data, error } = await supabase
             .from("transactions")
             .select(
-              `id, date, type, amount, description, notes, actor, saving_usage_status,
+              `id, date, type, amount, amount_enc, description, notes, actor, saving_usage_status,
                category:categories(name),
                source_account:accounts!transactions_source_account_id_fkey(name),
                target_account:accounts!transactions_target_account_id_fkey(name),
@@ -171,7 +175,8 @@ export function ReportsClient({
               const note = isEncryptedText(r.notes)
                 ? await decryptField(r.notes)
                 : r.notes;
-              return { ...r, description: desc, notes: note };
+              const amt = await decryptAmount(r.amount, r.amount_enc);
+              return { ...r, amount: amt, description: desc, notes: note };
             })
           );
           if (!cancelled) {
@@ -193,7 +198,7 @@ export function ReportsClient({
     return () => {
       cancelled = true;
     };
-  }, [householdId, activeRange.start, activeRange.end, passphrase, decryptField, reloadTick]);
+  }, [householdId, activeRange.start, activeRange.end, passphrase, decryptField, decryptAmount, reloadTick]);
 
   const metrics = React.useMemo(() => {
     const incomeRows = rows.filter((r) => r.type === "income");

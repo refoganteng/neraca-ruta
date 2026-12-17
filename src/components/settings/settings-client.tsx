@@ -7,6 +7,7 @@ import {
   MdAutoAwesome,
   MdDeleteOutline,
   MdEdit,
+  MdEnhancedEncryption,
   MdLogout,
   MdPersonAdd,
   MdShield,
@@ -17,6 +18,8 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { FAMILY_ROLE_LABELS } from "@/lib/utils";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
+import { isEncryptedText } from "@/lib/crypto";
+import { markLedgerMutated } from "@/lib/mutation-sync";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
@@ -59,9 +62,12 @@ export function SettingsClient({
     hasKey,
     setPassphrase,
     clearPassphrase,
+    encryptField,
+    encryptAmount,
   } = useHouseholdCrypto();
   const [e2eeInput, setE2eeInput] = React.useState("");
   const [showE2eeInput, setShowE2eeInput] = React.useState(false);
+  const [migratingE2ee, setMigratingE2ee] = React.useState(false);
 
   const [hasGeminiKey, setHasGeminiKey] = React.useState(initialHasGeminiKey);
   const [maskedGeminiKey, setMaskedGeminiKey] = React.useState<string | null>(
@@ -645,7 +651,7 @@ export function SettingsClient({
               </Badge>
             </div>
             <CardDescription>
-              Jika diaktifkan, deskripsi dan catatan transaksi baru dienkripsi AES-256-GCM langsung di browser Anda sebelum dikirim ke database. Kunci hanya disimpan di perangkat anggota rumah tangga dan tidak pernah dikirim ke server.
+              Nominal, deskripsi, dan catatan transaksi maupun transaksi terjadwal dienkripsi AES-256-GCM langsung di browser Anda sebelum dikirim ke database. Kunci hanya disimpan di perangkat anggota rumah tangga dan tidak pernah dikirim ke server.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -707,8 +713,110 @@ export function SettingsClient({
                 </Button>
               ) : null}
             </form>
+            {hasKey && isAdmin ? (
+              <div className="pt-2 border-t border-[var(--border-default)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Punya transaksi atau jadwal lama yang nominal/deskripsinya belum terenkripsi? Enkripsi semuanya sekarang dengan satu klik.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={migratingE2ee}
+                  onClick={async () => {
+                    setMigratingE2ee(true);
+                    setMessage(null);
+                    try {
+                      const supabase = createClient();
+                      let txCount = 0;
+                      let schedCount = 0;
+
+                      const { data: legacyTxs, error: txErr } = await supabase
+                        .from("transactions")
+                        .select("id, amount, amount_enc, description, notes")
+                        .eq("household_id", household.id)
+                        .is("amount_enc", null);
+                      if (txErr) throw new Error(txErr.message);
+
+                      for (const row of legacyTxs ?? []) {
+                        const encAmt = await encryptAmount(Number(row.amount || 0));
+                        const encDesc =
+                          row.description && !isEncryptedText(row.description)
+                            ? await encryptField(row.description)
+                            : row.description;
+                        const encNotes =
+                          row.notes && !isEncryptedText(row.notes)
+                            ? await encryptField(row.notes)
+                            : row.notes;
+                        const { error: uErr } = await supabase
+                          .from("transactions")
+                          .update({
+                            amount: encAmt.amount,
+                            amount_enc: encAmt.amount_enc,
+                            description: encDesc,
+                            notes: encNotes,
+                          })
+                          .eq("id", row.id);
+                        if (uErr) throw new Error(uErr.message);
+                        txCount += 1;
+                      }
+
+                      const { data: legacyScheds, error: sErr } = await supabase
+                        .from("scheduled_transactions")
+                        .select("id, amount, amount_enc, description, notes")
+                        .eq("household_id", household.id)
+                        .is("amount_enc", null);
+                      if (sErr) throw new Error(sErr.message);
+
+                      for (const row of legacyScheds ?? []) {
+                        const encAmt = await encryptAmount(Number(row.amount || 0));
+                        const encDesc =
+                          row.description && !isEncryptedText(row.description)
+                            ? await encryptField(row.description)
+                            : row.description;
+                        const encNotes =
+                          row.notes && !isEncryptedText(row.notes)
+                            ? await encryptField(row.notes)
+                            : row.notes;
+                        const { error: uErr } = await supabase
+                          .from("scheduled_transactions")
+                          .update({
+                            amount: encAmt.amount,
+                            amount_enc: encAmt.amount_enc,
+                            description: encDesc,
+                            notes: encNotes,
+                          })
+                          .eq("id", row.id);
+                        if (uErr) throw new Error(uErr.message);
+                        schedCount += 1;
+                      }
+
+                      markLedgerMutated();
+                      router.refresh();
+                      setMessage(
+                        txCount === 0 && schedCount === 0
+                          ? "Semua data transaksi dan jadwal Anda sudah terenkripsi penuh."
+                          : `Berhasil mengenkripsi ${txCount} transaksi dan ${schedCount} jadwal lama dengan AES-256-GCM.`
+                      );
+                    } catch (err) {
+                      setMessage(
+                        err instanceof Error
+                          ? `Gagal mengenkripsi data lama: ${err.message}`
+                          : "Gagal mengenkripsi data lama."
+                      );
+                    } finally {
+                      setMigratingE2ee(false);
+                    }
+                  }}
+                  className="shrink-0"
+                >
+                  <MdEnhancedEncryption className="h-4 w-4" aria-hidden="true" />
+                  {migratingE2ee ? "Mengenkripsi..." : "Enkripsi Data Lama"}
+                </Button>
+              </div>
+            ) : null}
             <p className="text-[11px] text-[var(--text-muted)]">
-              Catatan penting: simpan kunci ini bersama pasangan/anggota rumah tangga Anda. Karena bersifat zero-knowledge, admin server tidak dapat melihat maupun mereset kunci Anda.
+              Catatan penting: simpan kunci ini bersama pasangan/anggota rumah tangga Anda. Karena bersifat zero-knowledge, admin server tidak dapat melihat maupun mereset kunci Anda. Jika lupa kunci, data nominal dan deskripsi terenkripsi tidak dapat dipulihkan.
             </p>
           </CardContent>
         </Card>

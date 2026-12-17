@@ -25,6 +25,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Modal } from "@/components/ui/modal";
+import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
+import { useE2eeLedger } from "@/components/crypto/e2ee-ledger-provider";
 import type {
   AccountType,
   AccountWithBalance,
@@ -69,7 +71,11 @@ export function AccountsClient({
   balancerCategoryId,
   goldGramsByAccount = {},
 }: AccountsClientProps) {
-  const [accounts, setAccounts] = React.useState<AccountWithBalance[]>(initialAccounts);
+  const { encryptField, encryptAmount } = useHouseholdCrypto();
+  const ledger = useE2eeLedger();
+  const useClientLedger = Boolean(ledger?.enabled && ledger.ready);
+  const [serverAccounts, setAccounts] = React.useState<AccountWithBalance[]>(initialAccounts);
+  const accounts = useClientLedger ? ledger!.accounts : serverAccounts;
   const [archivedAccounts, setArchivedAccounts] = React.useState<ArchivedAccountItem[]>(
     initialArchivedAccounts
   );
@@ -226,59 +232,75 @@ export function AccountsClient({
       let balancerTxId: string | null = null;
 
       if (diff !== 0) {
+        const encAmt = await encryptAmount(Math.abs(diff));
         if (acc.type === "freespace" && diff > 0) {
+          const encDesc = await encryptField(`Monthly Balancer (${acc.name})`);
+          const encNotes = await encryptField(
+            `Rekonsiliasi saldo buku ${formatIDR(acc.balance)} -> real ${formatIDR(realBalance)}`
+          );
           const { data: tx } = await supabase
             .from("transactions")
             .insert({
               household_id: householdId,
               date: today,
               type: "expense",
-              amount: diff,
+              amount: encAmt.amount,
+              amount_enc: encAmt.amount_enc,
               category_id: balancerCategoryId,
               source_account_id: acc.id,
               actor_member_id: currentMember?.id ?? null,
               actor: currentMember?.display_name ?? "Bersama",
               created_by: user?.id ?? null,
-              description: `Monthly Balancer (${acc.name})`,
-              notes: `Rekonsiliasi saldo buku ${formatIDR(acc.balance)} -> real ${formatIDR(realBalance)}`,
+              description: encDesc,
+              notes: encNotes,
             })
             .select("id")
             .single();
           balancerTxId = tx?.id ?? null;
         } else if (acc.type === "saving" && diff < 0) {
+          const encDesc = await encryptField(`Penyesuaian Imbal Hasil (${acc.name})`);
+          const encNotes = await encryptField(
+            `Rekonsiliasi nilai investasi/emas real ${formatIDR(realBalance)}`
+          );
           const { data: tx } = await supabase
             .from("transactions")
             .insert({
               household_id: householdId,
               date: today,
               type: "investment_return",
-              amount: Math.abs(diff),
+              amount: encAmt.amount,
+              amount_enc: encAmt.amount_enc,
               target_account_id: acc.id,
               target_goal_id: goals[0]?.id ?? null,
               actor_member_id: currentMember?.id ?? null,
               actor: currentMember?.display_name ?? "Bersama",
               created_by: user?.id ?? null,
-              description: `Penyesuaian Imbal Hasil (${acc.name})`,
-              notes: `Rekonsiliasi nilai investasi/emas real ${formatIDR(realBalance)}`,
+              description: encDesc,
+              notes: encNotes,
             })
             .select("id")
             .single();
           balancerTxId = tx?.id ?? null;
         } else {
+          const encDesc = await encryptField(`Penyesuaian Saldo (${acc.name})`);
+          const encNotes = await encryptField(
+            `Rekonsiliasi buku ${formatIDR(acc.balance)} -> real ${formatIDR(realBalance)}`
+          );
           const { data: tx } = await supabase
             .from("transactions")
             .insert({
               household_id: householdId,
               date: today,
               type: "balance_adjustment",
-              amount: Math.abs(diff),
+              amount: encAmt.amount,
+              amount_enc: encAmt.amount_enc,
               source_account_id: diff > 0 ? acc.id : null,
               target_account_id: diff < 0 ? acc.id : null,
               actor_member_id: currentMember?.id ?? null,
               actor: currentMember?.display_name ?? "Bersama",
               created_by: user?.id ?? null,
-              description: `Penyesuaian Saldo (${acc.name})`,
-              notes: `Rekonsiliasi buku ${formatIDR(acc.balance)} -> real ${formatIDR(realBalance)}`,
+              description: encDesc,
+              notes: encNotes,
             })
             .select("id")
             .single();

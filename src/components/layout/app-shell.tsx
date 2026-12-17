@@ -44,6 +44,10 @@ import { ScheduledTopbarMenu } from "@/components/scheduled/scheduled-topbar-men
 import { PrivacyToggleButton } from "@/components/layout/privacy-toggle-button";
 import { BudgetBatteryIndicator } from "@/components/layout/budget-battery-indicator";
 import { CryptoProvider } from "@/components/crypto/crypto-provider";
+import {
+  E2eeLedgerProvider,
+  useE2eeLedger,
+} from "@/components/crypto/e2ee-ledger-provider";
 import { FamilyKeyPromptModal } from "@/components/crypto/family-key-prompt-modal";
 import { QuickAddModal } from "@/components/transactions/quick-add-modal";
 import { HouseholdLiveSync } from "@/components/layout/household-live-sync";
@@ -99,13 +103,18 @@ export function AppShell(props: AppShellProps) {
       householdId={props.household.id}
       isSuperAdmin={Boolean(props.e2eeExempt ?? props.isSuperAdmin)}
     >
-      <ReminderProvider
+      <E2eeLedgerProvider
         householdId={props.household.id}
-        initialReminders={props.initialReminders}
-        tableReady={props.remindersTableReady}
+        members={props.members}
       >
-        <AppShellInner {...props} />
-      </ReminderProvider>
+        <ReminderProvider
+          householdId={props.household.id}
+          initialReminders={props.initialReminders}
+          tableReady={props.remindersTableReady}
+        >
+          <AppShellInner {...props} />
+        </ReminderProvider>
+      </E2eeLedgerProvider>
     </CryptoProvider>
   );
 }
@@ -137,6 +146,24 @@ function AppShellInner({
   const [mobileCatatChoiceOpen, setMobileCatatChoiceOpen] = React.useState(false);
   const [mobileQuickOpen, setMobileQuickOpen] = React.useState(false);
   const { hydrated: remindersReady, dueToday, openPopup } = useReminders();
+  const ledger = useE2eeLedger();
+  const useClientLedger = Boolean(ledger?.enabled && ledger.ready);
+  const liveAllAccounts = useClientLedger ? ledger!.accounts : allAccounts;
+  const liveFreespaceAccounts = useClientLedger
+    ? ledger!.freespaceAccounts
+    : freespaceAccounts;
+  const liveGoals = useClientLedger ? ledger!.goals : goals;
+  const liveCategories = useClientLedger ? ledger!.categories : categories;
+  const liveSchedules = useClientLedger ? ledger!.schedules : initialSchedules;
+  const liveJustExecuted = useClientLedger
+    ? [...justExecutedSchedules, ...ledger!.executedSchedules]
+    : justExecutedSchedules;
+  const liveMonthExpense = useClientLedger
+    ? ledger!.currentMonthExpense
+    : monthExpense;
+  const liveMonthlyBudget = useClientLedger
+    ? ledger!.currentMonthlyBudget
+    : monthlyBudget;
   const dueCount = remindersReady ? dueToday.length : 0;
 
   const sidebarNavItems = React.useMemo(
@@ -165,8 +192,9 @@ function AppShellInner({
   }, [mobileMenuOpen]);
 
   const totalFreespace = React.useMemo(
-    () => freespaceAccounts.reduce((sum, a) => sum + Number(a.balance || 0), 0),
-    [freespaceAccounts]
+    () =>
+      liveFreespaceAccounts.reduce((sum, a) => sum + Number(a.balance || 0), 0),
+    [liveFreespaceAccounts]
   );
 
   const handleSignOut = async () => {
@@ -341,7 +369,7 @@ function AppShellInner({
             ) : null}
           </div>
 
-          {!collapsed && freespaceAccounts.length > 0 ? (
+          {!collapsed && liveFreespaceAccounts.length > 0 ? (
             <Link
               href="/wadah"
               className="block rounded-xl border border-[var(--accent-solid)]/30 bg-[var(--accent-tint)] p-3 transition-colors hover:border-[var(--accent-solid)]/55"
@@ -359,7 +387,7 @@ function AppShellInner({
                 {formatIDR(totalFreespace)}
               </p>
               <div className="mt-2 pt-2 border-t border-[var(--accent-solid)]/20 space-y-1 max-h-28 overflow-y-auto pr-0.5">
-                {freespaceAccounts.map((acc) => (
+                {liveFreespaceAccounts.map((acc) => (
                   <div
                     key={acc.id}
                     className="flex items-center justify-between gap-2 text-[11px]"
@@ -476,16 +504,16 @@ function AppShellInner({
           {/* Right: Mobile = Baterai + Mata + Theme + Logo Akun | Desktop = Baterai + Mata + Scheduled + Install + Theme + Profile */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <BudgetBatteryIndicator
-              monthExpense={monthExpense}
-              monthlyBudget={monthlyBudget}
+              monthExpense={liveMonthExpense}
+              monthlyBudget={liveMonthlyBudget}
               monthLabel={monthLabel}
             />
             <PrivacyToggleButton />
 
             <div className="hidden lg:flex items-center gap-2">
               <ScheduledTopbarMenu
-                schedules={initialSchedules}
-                justExecuted={justExecutedSchedules}
+                schedules={liveSchedules}
+                justExecuted={liveJustExecuted}
               />
               <InstallPwaButton iconOnly />
             </div>
@@ -788,7 +816,7 @@ function AppShellInner({
               </div>
 
               {/* Freespace Summary Card */}
-              {freespaceAccounts.length > 0 ? (
+              {liveFreespaceAccounts.length > 0 ? (
                 <Link
                   href="/wadah"
                   onClick={() => setMobileMenuOpen(false)}
@@ -807,7 +835,7 @@ function AppShellInner({
                     {formatIDR(totalFreespace)}
                   </p>
                   <div className="mt-2 pt-2 border-t border-[var(--accent-solid)]/20 space-y-1 max-h-28 overflow-y-auto pr-0.5">
-                    {freespaceAccounts.map((acc) => (
+                    {liveFreespaceAccounts.map((acc) => (
                       <div
                         key={acc.id}
                         className="flex items-center justify-between gap-2 text-[11px]"
@@ -940,9 +968,9 @@ function AppShellInner({
         householdId={household.id}
         currentMember={currentMember}
         members={members}
-        accounts={allAccounts}
-        goals={goals}
-        categories={categories}
+        accounts={liveAllAccounts}
+        goals={liveGoals}
+        categories={liveCategories}
         onSaved={() => router.refresh()}
       />
     </div>

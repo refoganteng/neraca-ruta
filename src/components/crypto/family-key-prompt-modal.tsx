@@ -84,10 +84,10 @@ export function FamilyKeyPromptModal({
               Enkripsi End-to-End (Zero-Knowledge)
             </p>
             <p>
-              Sandi Rumah Tangga dipakai untuk membaca dan mengenkripsi deskripsi
-              serta catatan transaksi rumah tangga Anda. Jika belum tahu,
-              tanyakan kepada Admin Ruta (pembuat akun rumah tangga). Cukup
-              dimasukkan sekali di browser ini.
+              Sandi Rumah Tangga dipakai untuk membaca dan mengenkripsi nominal,
+              deskripsi, serta catatan transaksi rumah tangga Anda (zero-knowledge).
+              Jika belum tahu, tanyakan kepada Admin Ruta (pembuat akun rumah
+              tangga). Cukup dimasukkan sekali di browser ini.
             </p>
           </div>
         </div>

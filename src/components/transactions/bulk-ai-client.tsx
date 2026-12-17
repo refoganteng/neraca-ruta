@@ -23,6 +23,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { markLedgerMutated } from "@/lib/mutation-sync";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
+import { useE2eeLedger } from "@/components/crypto/e2ee-ledger-provider";
 import {
   cn,
   FAMILY_ROLE_LABELS,
@@ -211,15 +212,19 @@ export function BulkAiClient({
   householdId,
   currentMember,
   members,
-  accounts,
-  goals,
+  accounts: initialAccounts,
+  goals: initialGoals,
   categories,
   initialHasGeminiKey,
   aiTableReady,
   embedded = false,
 }: BulkAiClientProps) {
   const router = useRouter();
-  const { encryptField } = useHouseholdCrypto();
+  const { encryptField, encryptAmount } = useHouseholdCrypto();
+  const ledger = useE2eeLedger();
+  const useClientLedger = Boolean(ledger?.enabled && ledger.ready);
+  const accounts = useClientLedger ? ledger!.accounts : initialAccounts;
+  const goals = useClientLedger ? ledger!.goals : initialGoals;
   const isAdmin = currentMember?.access_role === "admin";
 
   const [hasGeminiKey, setHasGeminiKey] = React.useState(initialHasGeminiKey);
@@ -661,13 +666,15 @@ export function BulkAiClient({
           const encryptedNote = trimmedNote
             ? await encryptField(trimmedNote)
             : null;
+          const encAmt = await encryptAmount(numericAmount);
 
           const srcAcc = accountMap.get(r.source_account_id);
 
           const base = {
             household_id: householdId,
             date: r.date,
-            amount: numericAmount,
+            amount: encAmt.amount,
+            amount_enc: encAmt.amount_enc,
             actor_member_id: actorMemberId,
             actor: actorName,
             created_by: user?.id ?? null,

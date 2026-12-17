@@ -109,3 +109,40 @@ export async function decryptText(
     return "[Terkunci - Kunci Privasi tidak cocok]";
   }
 }
+
+export async function encryptAmountValue(
+  amount: number,
+  passphrase: string,
+  householdId: string
+): Promise<{ amount: number; amount_enc: string | null }> {
+  const cleanAmount = Math.round(Number(amount || 0));
+  if (!passphrase || typeof crypto === "undefined" || !crypto.subtle) {
+    return { amount: cleanAmount, amount_enc: null };
+  }
+  const encrypted = await encryptText(
+    String(cleanAmount),
+    passphrase,
+    householdId
+  );
+  if (isEncryptedText(encrypted)) {
+    return { amount: 0, amount_enc: encrypted };
+  }
+  return { amount: cleanAmount, amount_enc: null };
+}
+
+export async function decryptAmountValue(
+  amount: number,
+  amountEnc: string | null | undefined,
+  passphrase: string,
+  householdId: string
+): Promise<number> {
+  if (!amountEnc || !isEncryptedText(amountEnc)) {
+    return Number(amount || 0);
+  }
+  if (!passphrase || typeof crypto === "undefined" || !crypto.subtle) {
+    return 0;
+  }
+  const plain = await decryptText(amountEnc, passphrase, householdId);
+  const parsed = Number(plain);
+  return Number.isFinite(parsed) ? parsed : 0;
+}

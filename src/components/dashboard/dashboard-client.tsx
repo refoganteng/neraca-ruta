@@ -22,6 +22,7 @@ import {
   subscribeLedgerMutations,
 } from "@/lib/mutation-sync";
 import { DecryptedText } from "@/components/crypto/crypto-provider";
+import { useE2eeLedger } from "@/components/crypto/e2ee-ledger-provider";
 import {
   calcDeltaPercent,
   cn,
@@ -109,22 +110,24 @@ export function DashboardClient({
   initialYear,
   initialMonth,
 }: DashboardClientProps) {
+  const ledger = useE2eeLedger();
+  const useClientLedger = Boolean(ledger?.enabled && ledger.ready);
   const [year, setYear] = React.useState(initialYear);
   // 0 = Setahun Penuh, 1..12 = Januari..Desember
   const [month, setMonth] = React.useState(initialMonth);
   const [rangeMonths, setRangeMonths] = React.useState<6 | 12>(6);
-  const [summary, setSummary] = React.useState<DashboardSummary | null>(initialSummary);
-  const [expenseCategories, setExpenseCategories] =
+  const [serverSummary, setSummary] = React.useState<DashboardSummary | null>(initialSummary);
+  const [serverExpenseCategories, setExpenseCategories] =
     React.useState<TopCategoryItem[]>(initialTopCategories);
-  const [cumulativeSavings, setCumulativeSavings] =
+  const [serverCumulativeSavings, setCumulativeSavings] =
     React.useState<CumulativeSavingsData>(initialCumulativeSavings);
-  const [goalMatrix, setGoalMatrix] =
+  const [serverGoalMatrix, setGoalMatrix] =
     React.useState<GoalAccountMatrixRow[]>(initialGoalMatrix);
   const [savingFilterGoalId, setSavingFilterGoalId] = React.useState<string>("all");
-  const [expenseTrend, setExpenseTrend] =
+  const [serverExpenseTrend, setExpenseTrend] =
     React.useState<ExpenseTrendData>(initialExpenseTrend);
   const [trendCategoryId, setTrendCategoryId] = React.useState<string>("all");
-  const [loading, setLoading] = React.useState(!initialSummary);
+  const [serverLoading, setLoading] = React.useState(!initialSummary);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
   const [quickOpen, setQuickOpen] = React.useState(false);
@@ -134,6 +137,7 @@ export function DashboardClient({
 
   const fetchSummary = React.useCallback(
     async (y: number, m: number, range: 6 | 12, silent = false) => {
+      if (ledger?.enabled) return;
       if (!silent) setLoading(true);
       setErrorMsg(null);
       try {
@@ -245,8 +249,115 @@ export function DashboardClient({
         setLoading(false);
       }
     },
-    [householdId]
+    [householdId, ledger?.enabled]
   );
+
+  // When E2EE client-side ledger is active, compute entire Dashboard locally from decrypted transactions
+  const clientComputed = React.useMemo(() => {
+    if (!useClientLedger || !ledger) return null;
+    const endMonthFor12 = month === 0 ? 12 : month;
+    const slots12 = buildLast12Months(year, endMonthFor12);
+    const raw = ledger.getDashboardSummary(
+      year,
+      endMonthFor12,
+      month === 0 ? 12 : rangeMonths
+    );
+    const goalFlows: GoalFlowRow[] = ledger.transactions
+      .filter((t) => Boolean(t.source_goal_id || t.target_goal_id))
+      .map((t) => ({
+        date: t.date,
+        type: t.type,
+        amount: t.amount,
+        source_goal_id: t.source_goal_id,
+        target_goal_id: t.target_goal_id,
+      }));
+    const monthlySummaries = slots12.map((s) =>
+      ledger.getCategoriesForMonth(s.year, s.month)
+    );
+
+    const nextCumulativeSavings = computeCumulativeSavingsSeries(
+      goalFlows,
+      raw.goals ?? [],
+      slots12
+    );
+    const nextExpenseTrend = computeExpenseTrendData(monthlySummaries, slots12);
+
+    if (month === 0) {
+      const yearIncome = raw.monthly_series.reduce((s, p) => s + p.income, 0);
+      const yearExpense = raw.monthly_series.reduce((s, p) => s + p.expense, 0);
+      const yearSaving = raw.monthly_series.reduce((s, p) => s + p.saving, 0);
+
+      const catTotals = new Map<string, TopCategoryItem>();
+      for (const cats of monthlySummaries) {
+        for (const c of cats) {
+          if (c.type !== "expense") continue;
+          const spent = c.spent ?? 0;
+          if (spent <= 0) continue;
+          const prev = catTotals.get(c.id);
+          if (prev) {
+            prev.amount += spent;
+          } else {
+            catTotals.set(c.id, {
+              category_id: c.id,
+              name: c.name,
+              amount: spent,
+              budget: c.monthly_budget * 12,
+            });
+          }
+        }
+      }
+
+      return {
+        summary: {
+          ...raw,
+          month_income: yearIncome,
+          prev_month_income: 0,
+          month_expense: yearExpense,
+          month_expense_saving: 0,
+          prev_month_expense: 0,
+          month_saving: yearSaving,
+          prev_month_saving: 0,
+          total_monthly_budget: raw.total_monthly_budget * 12,
+        } as DashboardSummary,
+        goalMatrix: ledger.goalAccountMatrix,
+        cumulativeSavings: nextCumulativeSavings,
+        expenseTrend: nextExpenseTrend,
+        expenseCategories: Array.from(catTotals.values()).sort(
+          (a, b) => b.amount - a.amount
+        ),
+      };
+    }
+
+    const currentCats = monthlySummaries[monthlySummaries.length - 1] ?? [];
+    return {
+      summary: raw,
+      goalMatrix: ledger.goalAccountMatrix,
+      cumulativeSavings: nextCumulativeSavings,
+      expenseTrend: nextExpenseTrend,
+      expenseCategories: currentCats
+        .filter((c) => c.type === "expense" && (c.spent ?? 0) > 0)
+        .sort((a, b) => (b.spent ?? 0) - (a.spent ?? 0))
+        .map((c) => ({
+          category_id: c.id,
+          name: c.name,
+          amount: c.spent ?? 0,
+          budget: c.monthly_budget,
+        })),
+    };
+  }, [useClientLedger, ledger, year, month, rangeMonths]);
+
+  const summary = clientComputed ? clientComputed.summary : serverSummary;
+  const expenseCategories = clientComputed
+    ? clientComputed.expenseCategories
+    : serverExpenseCategories;
+  const cumulativeSavings = clientComputed
+    ? clientComputed.cumulativeSavings
+    : serverCumulativeSavings;
+  const goalMatrix = clientComputed ? clientComputed.goalMatrix : serverGoalMatrix;
+  const expenseTrend = clientComputed
+    ? clientComputed.expenseTrend
+    : serverExpenseTrend;
+  const loading = clientComputed ? false : serverLoading;
 
   // Sync Dashboard state during render whenever router.refresh() delivers fresh Server Component props
   // (e.g. after mobile + FAB, another tab, Realtime push from another device, or route refresh).

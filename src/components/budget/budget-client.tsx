@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Modal } from "@/components/ui/modal";
+import { useE2eeLedger } from "@/components/crypto/e2ee-ledger-provider";
 import type { CategoryItem, CategoryType } from "@/types/database";
 
 interface BudgetClientProps {
@@ -46,9 +47,18 @@ export function BudgetClient({
   initialYear,
   initialMonth,
 }: BudgetClientProps) {
+  const ledger = useE2eeLedger();
+  const useClientLedger = Boolean(ledger?.enabled && ledger.ready);
   const [year, setYear] = React.useState(initialYear);
   const [month, setMonth] = React.useState(initialMonth);
-  const [categories, setCategories] = React.useState<CategoryItem[]>(initialCategories);
+  const [serverCategories, setCategories] = React.useState<CategoryItem[]>(initialCategories);
+  const categories = React.useMemo(
+    () =>
+      useClientLedger && ledger
+        ? ledger.getCategoriesForMonth(year, month)
+        : serverCategories,
+    [useClientLedger, ledger, serverCategories, year, month]
+  );
   const [archivedCategories, setArchivedCategories] = React.useState<CategoryItem[]>(
     initialArchivedCategories
   );
@@ -499,7 +509,7 @@ export function BudgetClient({
             </div>
           </div>
         </form>
-      </Modal>
+      </Modal>  
 
       <Modal
         open={archiveOpen}

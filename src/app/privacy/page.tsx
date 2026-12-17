@@ -125,14 +125,14 @@ export default function PrivacyPolicyPage() {
             <p>
               Selain isolasi RLS, NERUTA menyediakan fitur{" "}
               <strong>Kunci Privasi Rumah Tangga (Enkripsi AES-256-GCM)</strong> di
-              halaman Pengaturan. Ketika diaktifkan, deskripsi dan catatan
-              transaksi dienkripsi langsung di browser perangkat Anda sebelum
-              dikirim ke database. Kunci privasi tersebut hanya tersimpan di
-              perangkat anggota rumah tangga Anda dan tidak pernah dikirim ke server,
-              sehingga{" "}
+              halaman Pengaturan. Ketika diaktifkan, nominal, deskripsi, dan catatan
+              transaksi maupun transaksi terjadwal dienkripsi langsung di browser
+              perangkat Anda sebelum dikirim ke database. Kunci privasi tersebut
+              hanya tersimpan di perangkat anggota rumah tangga Anda dan tidak pernah
+              dikirim ke server, sehingga{" "}
               <strong>
                 developer maupun pengelola database tidak dapat melihat atau
-                membaca isi deskripsi dan catatan transaksi yang telah
+                membaca nominal, deskripsi, maupun catatan transaksi yang telah
                 dienkripsi
               </strong>{" "}
               (<em>zero-knowledge</em>).

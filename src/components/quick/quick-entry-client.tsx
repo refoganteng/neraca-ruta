@@ -15,6 +15,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { markLedgerMutated } from "@/lib/mutation-sync";
 import { useHouseholdCrypto } from "@/components/crypto/crypto-provider";
+import { useE2eeLedger } from "@/components/crypto/e2ee-ledger-provider";
 import { BulkAiClient } from "@/components/transactions/bulk-ai-client";
 import {
   FAMILY_ROLE_LABELS,
@@ -71,8 +72,8 @@ export function QuickEntryClient({
   householdId,
   currentMember,
   members,
-  accounts,
-  goals,
+  accounts: initialAccounts,
+  goals: initialGoals,
   categories,
   initialStats,
   year,
@@ -80,13 +81,28 @@ export function QuickEntryClient({
   initialHasGeminiKey = false,
   aiTableReady = true,
 }: QuickEntryClientProps) {
+  const ledger = useE2eeLedger();
+  const useClientLedger = Boolean(ledger?.enabled && ledger.ready);
+  const accounts = useClientLedger ? ledger!.accounts : initialAccounts;
+  const goals = useClientLedger ? ledger!.goals : initialGoals;
   const [entryMode, setEntryMode] = React.useState<"manual" | "ai">("manual");
-  const [stats, setStats] = React.useState(initialStats);
+  const [serverStats, setStats] = React.useState(initialStats);
   const [prevInitialStats, setPrevInitialStats] = React.useState(initialStats);
   if (prevInitialStats !== initialStats) {
     setPrevInitialStats(initialStats);
     setStats(initialStats);
   }
+
+  const stats = React.useMemo(() => {
+    if (!useClientLedger || !ledger) return serverStats;
+    const sum = ledger.getDashboardSummary(year, month, 1);
+    return {
+      month_income: sum.month_income,
+      month_expense: sum.month_expense,
+      month_saving: sum.month_saving,
+      total_freespace: sum.total_freespace,
+    };
+  }, [useClientLedger, ledger, serverStats, year, month]);
 
   const freespaceAccounts = React.useMemo(
     () => accounts.filter((a) => a.type === "freespace"),
@@ -136,7 +152,7 @@ export function QuickEntryClient({
     [accounts, targetAccountId]
   );
   const router = useRouter();
-  const { encryptField } = useHouseholdCrypto();
+  const { encryptField, encryptAmount } = useHouseholdCrypto();
   const isExpenseFromSaving =
     tab === "expense" && selectedSourceAccount?.type === "saving";
   const isGoldTransaction =
@@ -251,11 +267,13 @@ export function QuickEntryClient({
       const notes =
         isGoldTransaction && gramNum > 0 ? `[gram:${gramNum}]` : null;
       const encryptedDesc = await encryptField(description.trim());
+      const encAmt = await encryptAmount(numericAmount);
 
       let payload: Record<string, unknown> = {
         household_id: householdId,
         date,
-        amount: numericAmount,
+        amount: encAmt.amount,
+        amount_enc: encAmt.amount_enc,
         actor_member_id: chosenMember ? chosenMember.id : null,
         actor: chosenMember ? chosenMember.display_name : "Bersama",
         created_by: user?.id ?? null,

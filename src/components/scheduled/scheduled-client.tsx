@@ -53,6 +53,7 @@ import {
 } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DecryptedText, useHouseholdCrypto } from "@/components/crypto/crypto-provider";
+import { useE2eeLedger } from "@/components/crypto/e2ee-ledger-provider";
 import { isEncryptedText } from "@/lib/crypto";
 import type {
   AccountWithBalance,
@@ -82,15 +83,19 @@ export function ScheduledClient({
   householdId,
   currentMember,
   members,
-  accounts,
-  goals,
+  accounts: initialAccounts,
+  goals: initialGoals,
   categories,
   initialSchedules,
   tableReady,
 }: ScheduledClientProps) {
   const router = useRouter();
-  const { encryptField, decryptField } = useHouseholdCrypto();
-  const [schedules, setSchedules] =
+  const { encryptField, decryptField, encryptAmount, decryptAmount } = useHouseholdCrypto();
+  const ledger = useE2eeLedger();
+  const useClientLedger = Boolean(ledger?.enabled && ledger.ready);
+  const accounts = useClientLedger ? ledger!.accounts : initialAccounts;
+  const goals = useClientLedger ? ledger!.goals : initialGoals;
+  const [serverSchedules, setSchedules] =
     React.useState<ScheduledTransactionItem[]>(initialSchedules);
   const [prevInitialSchedules, setPrevInitialSchedules] =
     React.useState(initialSchedules);
@@ -98,6 +103,7 @@ export function ScheduledClient({
     setPrevInitialSchedules(initialSchedules);
     setSchedules(initialSchedules);
   }
+  const schedules = useClientLedger ? ledger!.schedules : serverSchedules;
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<ScheduledTransactionItem | null>(
     null
@@ -277,7 +283,13 @@ export function ScheduledClient({
       .order("is_active", { ascending: false })
       .order("next_run_date", { ascending: true });
     if (!error && data) {
-      setSchedules(data as ScheduledTransactionItem[]);
+      const decrypted = await Promise.all(
+        (data as ScheduledTransactionItem[]).map(async (item) => ({
+          ...item,
+          amount: await decryptAmount(item.amount, item.amount_enc),
+        }))
+      );
+      setSchedules(decrypted);
     }
   };
 
@@ -393,11 +405,13 @@ export function ScheduledClient({
       const encryptedDesc = await encryptField(description.trim());
       const trimmedNotes = notes.trim();
       const encryptedNotes = trimmedNotes ? await encryptField(trimmedNotes) : null;
+      const encAmt = await encryptAmount(numericAmount);
 
       const payload = {
         household_id: householdId,
         tx_type: txType,
-        amount: numericAmount,
+        amount: encAmt.amount,
+        amount_enc: encAmt.amount_enc,
         category_id: catId,
         source_account_id: srcAccId,
         target_account_id: tgtAccId,

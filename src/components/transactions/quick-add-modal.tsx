@@ -103,7 +103,7 @@ function QuickAddModalInner({
   onSaved,
 }: QuickAddModalProps) {
   const router = useRouter();
-  const { encryptField, decryptField } = useHouseholdCrypto();
+  const { encryptField, decryptField, encryptAmount } = useHouseholdCrypto();
   const isEdit = Boolean(initialTransaction);
   const isSpecialEdit = Boolean(
     initialTransaction && SPECIAL_TX_TYPES.has(initialTransaction.type)
@@ -412,11 +412,13 @@ function QuickAddModalInner({
         isSpecialEdit && initialTransaction && initialTransaction.amount < 0
           ? -numericAmount
           : numericAmount;
+      const encAmt = await encryptAmount(effectiveAmount);
 
       let payload: Record<string, unknown> = {
         household_id: householdId,
         date,
-        amount: effectiveAmount,
+        amount: encAmt.amount,
+        amount_enc: encAmt.amount_enc,
         actor_member_id: actorMemberId,
         actor: actorName,
         description: encryptedDesc,

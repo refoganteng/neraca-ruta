@@ -29,6 +29,7 @@ import { useTheme } from "@/components/theme-provider";
 import { CreatorFooter } from "@/components/layout/creator-footer";
 import { DinoLoader } from "@/components/ui/dino-loader";
 import { cn, getJakartaTodayISO } from "@/lib/utils";
+import { encryptAmountValue, encryptText } from "@/lib/crypto";
 import type { CategoryType, FamilyRole, InstitutionType } from "@/types/database";
 
 interface DraftAccount {
@@ -274,27 +275,39 @@ export default function OnboardingPage() {
 
         // Insert SAVEbefore (opening_balance) entries where opening_balance > 0
         const today = getJakartaTodayISO();
-        const openingRows = validAccounts
-          .map((a) => {
-            const amt = parseInt(a.opening_balance || "0", 10) || 0;
-            if (amt <= 0) return null;
-            return {
-              household_id: householdId,
-              date: today,
-              type: "opening_balance",
-              amount: amt,
-              target_account_id: accMap.get(a.name.trim()) ?? null,
-              target_goal_id:
-                a.type === "saving"
-                  ? goalMap.get(a.goal_name) ?? insertedGoals[0]?.id ?? null
-                  : null,
-              actor: displayName.trim() || "Admin",
-              created_by: user.id,
-              description: `Saldo Awal ${a.name.trim()}`,
-              notes: "SAVEbefore saat onboarding rumah tangga",
-            };
-          })
-          .filter((row): row is NonNullable<typeof row> => row !== null);
+        const openingRows = (
+          await Promise.all(
+            validAccounts.map(async (a) => {
+              const amt = parseInt(a.opening_balance || "0", 10) || 0;
+              if (amt <= 0) return null;
+              const encAmt = pass
+                ? await encryptAmountValue(amt, pass, householdId)
+                : { amount: amt, amount_enc: null };
+              const descPlain = `Saldo Awal ${a.name.trim()}`;
+              const notesPlain = "SAVEbefore saat onboarding rumah tangga";
+              return {
+                household_id: householdId,
+                date: today,
+                type: "opening_balance",
+                amount: encAmt.amount,
+                amount_enc: encAmt.amount_enc,
+                target_account_id: accMap.get(a.name.trim()) ?? null,
+                target_goal_id:
+                  a.type === "saving"
+                    ? goalMap.get(a.goal_name) ?? insertedGoals[0]?.id ?? null
+                    : null,
+                actor: displayName.trim() || "Admin",
+                created_by: user.id,
+                description: pass
+                  ? await encryptText(descPlain, pass, householdId)
+                  : descPlain,
+                notes: pass
+                  ? await encryptText(notesPlain, pass, householdId)
+                  : notesPlain,
+              };
+            })
+          )
+        ).filter((row): row is NonNullable<typeof row> => row !== null);
 
         if (openingRows.length > 0) {
           const { error: txErr } = await supabase

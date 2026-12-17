@@ -49,7 +49,11 @@ import {
 } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { QuickAddModal } from "@/components/transactions/quick-add-modal";
-import { DecryptedText } from "@/components/crypto/crypto-provider";
+import {
+  DecryptedText,
+  useHouseholdCrypto,
+} from "@/components/crypto/crypto-provider";
+import { useE2eeLedger } from "@/components/crypto/e2ee-ledger-provider";
 import type {
   AccountWithBalance,
   CategoryItem,
@@ -95,6 +99,10 @@ export function TransactionsClient({
   openAddInitially = false,
 }: TransactionsClientProps) {
   const router = useRouter();
+  const { passphrase, decryptAmount } = useHouseholdCrypto();
+  const ledger = useE2eeLedger();
+  const liveAccounts = ledger?.enabled && ledger.ready ? ledger.accounts : accounts;
+  const liveGoals = ledger?.enabled && ledger.ready ? ledger.goals : goals;
   const [rows, setRows] = React.useState<TransactionRow[]>([]);
   const [totalCount, setTotalCount] = React.useState(0);
   const [totals, setTotals] = React.useState({
@@ -146,7 +154,7 @@ export function TransactionsClient({
         let query = supabase
           .from("transactions")
           .select(
-            `id, date, type, amount, description, notes, actor, actor_member_id,
+            `id, date, type, amount, amount_enc, description, notes, actor, actor_member_id,
              category_id, source_account_id, target_account_id, source_goal_id, target_goal_id, saving_usage_status,
              category:categories(name),
              source_account:accounts!transactions_source_account_id_fkey(name),
@@ -173,7 +181,7 @@ export function TransactionsClient({
 
         let summaryQuery = supabase
           .from("transactions")
-          .select("type, amount")
+          .select("type, amount, amount_enc")
           .eq("household_id", householdId)
           .in("type", ["income", "expense", "expense_from_saving", "saving_deposit"]);
 
@@ -233,6 +241,24 @@ export function TransactionsClient({
         if (cancelled) return;
         if (error) throw new Error(error.message);
 
+        const decryptedRows = await Promise.all(
+          ((data ?? []) as unknown as TransactionRow[]).map(async (row) => ({
+            ...row,
+            amount: await decryptAmount(row.amount, row.amount_enc),
+          }))
+        );
+        if (cancelled) return;
+
+        const decryptedSummary = await Promise.all(
+          ((sumRes.data ?? []) as { type: string; amount: number; amount_enc?: string | null }[]).map(
+            async (r) => ({
+              type: r.type,
+              amount: await decryptAmount(r.amount, r.amount_enc),
+            })
+          )
+        );
+        if (cancelled) return;
+
         const nextTotals = {
           income: 0,
           incomeCount: 0,
@@ -241,7 +267,7 @@ export function TransactionsClient({
           saving: 0,
           savingCount: 0,
         };
-        for (const r of (sumRes.data ?? []) as { type: string; amount: number }[]) {
+        for (const r of decryptedSummary) {
           const amt = Number(r.amount || 0);
           if (r.type === "income") {
             nextTotals.income += amt;
@@ -255,7 +281,7 @@ export function TransactionsClient({
           }
         }
 
-        setRows((data ?? []) as unknown as TransactionRow[]);
+        setRows(decryptedRows);
         setTotalCount(count ?? 0);
         setTotals(nextTotals);
         setErrorMsg(null);
@@ -288,6 +314,8 @@ export function TransactionsClient({
     endDate,
     debouncedSearch,
     reloadTick,
+    passphrase,
+    decryptAmount,
   ]);
 
   const triggerReload = React.useCallback(() => {
@@ -995,8 +1023,8 @@ export function TransactionsClient({
         householdId={householdId}
         currentMember={currentMember}
         members={members}
-        accounts={accounts}
-        goals={goals}
+        accounts={liveAccounts}
+        goals={liveGoals}
         categories={categories}
         onSaved={() => {
           // Reload is triggered automatically by subscribeLedgerMutations via markLedgerMutated()

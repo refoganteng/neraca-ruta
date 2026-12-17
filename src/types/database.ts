@@ -129,6 +129,7 @@ export interface TransactionRow {
   date: string;
   type: TransactionType;
   amount: number;
+  amount_enc?: string | null;
   category_id: string | null;
   source_account_id: string | null;
   target_account_id: string | null;
@@ -175,6 +176,7 @@ export interface ScheduledTransactionItem {
   household_id: string;
   tx_type: ScheduledTxType;
   amount: number;
+  amount_enc?: string | null;
   category_id: string | null;
   source_account_id: string | null;
   target_account_id: string | null;

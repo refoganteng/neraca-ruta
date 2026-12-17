@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/table";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Modal } from "@/components/ui/modal";
+import { useE2eeLedger } from "@/components/crypto/e2ee-ledger-provider";
 import {
   QuickAddModal,
   type QuickAddTab,
@@ -74,15 +75,20 @@ export function SavingsClient({
   initialGoals,
   initialArchivedGoals = [],
   initialMatrix,
-  accounts,
+  accounts: initialAccounts,
   categories,
   goldGramsByGoalAccount = {},
 }: SavingsClientProps) {
-  const [goals, setGoals] = React.useState<GoalWithBalance[]>(initialGoals);
+  const ledger = useE2eeLedger();
+  const useClientLedger = Boolean(ledger?.enabled && ledger.ready);
+  const accounts = useClientLedger ? ledger!.accounts : initialAccounts;
+  const [serverGoals, setGoals] = React.useState<GoalWithBalance[]>(initialGoals);
   const [archivedGoals, setArchivedGoals] = React.useState<ArchivedGoalItem[]>(
     initialArchivedGoals
   );
-  const [matrix, setMatrix] = React.useState<MatrixRow[]>(initialMatrix);
+  const [serverMatrix, setMatrix] = React.useState<MatrixRow[]>(initialMatrix);
+  const goals = useClientLedger ? ledger!.goals : serverGoals;
+  const matrix = useClientLedger ? ledger!.goalAccountMatrix : serverMatrix;
   const [goalModalOpen, setGoalModalOpen] = React.useState(false);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [restoringId, setRestoringId] = React.useState<string | null>(null);
