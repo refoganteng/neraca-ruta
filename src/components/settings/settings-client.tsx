@@ -137,6 +137,62 @@ export function SettingsClient({
       data: { user },
     } = await supabase.auth.getUser();
 
+    const { data: existingRows, error: lookupErr } = await supabase
+      .from("household_members")
+      .select("id, user_id, status")
+      .eq("household_id", household.id)
+      .ilike("email", email)
+      .limit(1);
+
+    if (lookupErr) {
+      setBusy(false);
+      setErrorMsg(lookupErr.message);
+      return;
+    }
+
+    const existing = existingRows?.[0] as
+      | { id: string; user_id: string | null; status: string }
+      | undefined;
+
+    if (existing) {
+      if (existing.status === "revoked") {
+        const nextStatus = existing.user_id ? "active" : "invited";
+        const { error: reactivateErr } = await supabase
+          .from("household_members")
+          .update({
+            email,
+            display_name: inviteName.trim(),
+            family_role: inviteFamilyRole,
+            access_role: inviteAccessRole,
+            status: nextStatus,
+            invited_by: user?.id ?? null,
+          })
+          .eq("id", existing.id);
+
+        setBusy(false);
+        if (reactivateErr) {
+          setErrorMsg(reactivateErr.message);
+          return;
+        }
+
+        const savedName = inviteName.trim();
+        setInviteName("");
+        setInviteEmail("");
+        setMessage(
+          nextStatus === "active"
+            ? `Akses anggota "${savedName}" (${email}) berhasil diaktifkan kembali.`
+            : `Undangan untuk "${savedName}" (${email}) berhasil diaktifkan kembali. Saat ia login menggunakan akun Google tersebut, akses akan langsung aktif.`
+        );
+        await reloadMembers();
+        router.refresh();
+        return;
+      }
+
+      setBusy(false);
+      setErrorMsg("Email Google tersebut sudah terdaftar di rumah tangga ini.");
+      return;
+    }
+
     const { error } = await supabase.from("household_members").insert({
       household_id: household.id,
       email,
@@ -157,12 +213,14 @@ export function SettingsClient({
       return;
     }
 
+    const savedName = inviteName.trim();
     setInviteName("");
     setInviteEmail("");
     setMessage(
-      `Anggota "${inviteName.trim()}" (${email}) berhasil didaftarkan. Saat ia login menggunakan akun Google tersebut, akses akan langsung aktif.`
+      `Anggota "${savedName}" (${email}) berhasil didaftarkan. Saat ia login menggunakan akun Google tersebut, akses akan langsung aktif.`
     );
-    reloadMembers();
+    await reloadMembers();
+    router.refresh();
   };
 
   const openEditMember = (member: HouseholdMember) => {
@@ -236,10 +294,14 @@ export function SettingsClient({
       return;
     }
     const supabase = createClient();
-    await supabase
-      .from("household_members")
-      .update({ status: "revoked" })
-      .eq("id", member.id);
+    if (member.status === "invited" && !member.user_id) {
+      await supabase.from("household_members").delete().eq("id", member.id);
+    } else {
+      await supabase
+        .from("household_members")
+        .update({ status: "revoked" })
+        .eq("id", member.id);
+    }
     await reloadMembers();
     router.refresh();
   };
