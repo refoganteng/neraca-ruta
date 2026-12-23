@@ -912,7 +912,9 @@ function AppShellInner({
             type="button"
             onClick={() => {
               setMobileCatatChoiceOpen(false);
-              setMobileQuickOpen(true);
+              window.requestAnimationFrame(() => {
+                setMobileQuickOpen(true);
+              });
             }}
             className="flex items-center gap-3.5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-canvas)]/70 p-4 text-left transition-colors hover:bg-[var(--bg-subtle)] active:scale-[0.99]"
           >

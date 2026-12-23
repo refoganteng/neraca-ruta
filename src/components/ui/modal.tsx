@@ -33,6 +33,41 @@ export function Modal({
   centered = false,
   dismissible = true,
 }: ModalProps) {
+  // Guard against a known Radix UI Dialog + stacked/rapid-transition bug where
+  // `document.body.style.pointerEvents` gets stuck at `"none"` after closing.
+  React.useEffect(() => {
+    if (open) return;
+    const restoreBodyInteraction = () => {
+      if (typeof document === "undefined") return;
+      const hasOpenDialog = Boolean(
+        document.querySelector('[role="dialog"][data-state="open"]')
+      );
+      if (!hasOpenDialog && document.body.style.pointerEvents === "none") {
+        document.body.style.pointerEvents = "";
+      }
+    };
+    const raf = window.requestAnimationFrame(restoreBodyInteraction);
+    const timer = window.setTimeout(restoreBodyInteraction, 150);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [open]);
+
+  React.useEffect(() => {
+    return () => {
+      if (typeof document === "undefined") return;
+      window.requestAnimationFrame(() => {
+        const hasOpenDialog = Boolean(
+          document.querySelector('[role="dialog"][data-state="open"]')
+        );
+        if (!hasOpenDialog && document.body.style.pointerEvents === "none") {
+          document.body.style.pointerEvents = "";
+        }
+      });
+    };
+  }, []);
+
   return (
     <Dialog
       open={open}
