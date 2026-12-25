@@ -26,7 +26,6 @@ import { useE2eeLedger } from "@/components/crypto/e2ee-ledger-provider";
 import {
   calcDeltaPercent,
   cn,
-  estimateMonthsRemaining,
   formatIDR,
   MONTHS_ID,
   TX_TYPE_LABELS,
@@ -46,6 +45,10 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { CashflowChart } from "@/components/dashboard/cashflow-chart";
 import { SavingAccountsDonutChart } from "@/components/dashboard/saving-accounts-donut-chart";
 import { SavingCumulativeChart } from "@/components/dashboard/saving-cumulative-chart";
+import {
+  SavingTargetProgressChart,
+  type SavingProgressViewMode,
+} from "@/components/dashboard/saving-target-progress-chart";
 import { ExpenseTrendChart } from "@/components/dashboard/expense-trend-chart";
 import {
   buildLast12Months,
@@ -124,6 +127,8 @@ export function DashboardClient({
   const [serverGoalMatrix, setGoalMatrix] =
     React.useState<GoalAccountMatrixRow[]>(initialGoalMatrix);
   const [savingFilterGoalId, setSavingFilterGoalId] = React.useState<string>("all");
+  const [savingProgressMode, setSavingProgressMode] =
+    React.useState<SavingProgressViewMode>("goal");
   const [serverExpenseTrend, setExpenseTrend] =
     React.useState<ExpenseTrendData>(initialExpenseTrend);
   const [trendCategoryId, setTrendCategoryId] = React.useState<string>("all");
@@ -987,125 +992,49 @@ export function DashboardClient({
                     </Card>
                   </div>
 
-                  {/* Full-width Bottom Card: Stacked Goal Progress Bars */}
+                  {/* Full-width Bottom Card: Stacked Target Progress Chart (Switchable: Per Alokasi vs Per Wadah) */}
                   <Card>
                     <CardHeader className="flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0 pb-3">
                       <div>
-                        <CardTitle>Progres Target per Alokasi</CardTitle>
+                        <CardTitle>
+                          {savingProgressMode === "goal"
+                            ? "Progres Target per Alokasi"
+                            : "Progres Target per Wadah Tabungan"}
+                        </CardTitle>
                         <CardDescription>
-                          Pencapaian saldo terhadap target akhir dan komposisi wadah tabungan
+                          {savingProgressMode === "goal"
+                            ? "Pencapaian saldo terhadap target akhir dan komposisi wadah tabungan"
+                            : "Pencapaian saldo tiap wadah terhadap porsi target dan komposisi alokasi"}
                         </CardDescription>
                       </div>
-                      {uniqueSavingAccounts.length > 0 ? (
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
-                          {uniqueSavingAccounts.map(([accId, accName]) => (
-                            <span
-                              key={accId}
-                              className="inline-flex items-center gap-1.5"
-                            >
-                              <span
-                                className="h-2.5 w-2.5 rounded-xs shrink-0"
-                                style={{ backgroundColor: accColorMap.get(accId) }}
-                              />
-                              <span className="privacy-blur">{accName}</span>
-                            </span>
-                          ))}
-                        </div>
-                      ) : null}
+
+                      <Tabs
+                        value={savingProgressMode}
+                        onValueChange={(val) =>
+                          setSavingProgressMode(val as SavingProgressViewMode)
+                        }
+                        className="w-full sm:w-auto shrink-0"
+                      >
+                        <TabsList className="grid w-full grid-cols-2 sm:w-auto sm:inline-flex">
+                          <TabsTrigger value="goal" className="text-xs px-3">
+                            Per Alokasi
+                          </TabsTrigger>
+                          <TabsTrigger value="account" className="text-xs px-3">
+                            Per Wadah
+                          </TabsTrigger>
+                        </TabsList>
+                      </Tabs>
                     </CardHeader>
                     <CardContent>
-                      {summary.goals.length === 0 ? (
-                        <p className="text-xs text-[var(--text-muted)] text-center py-4">
-                          Belum ada alokasi tabungan.
-                        </p>
-                      ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-                          {summary.goals.map((g) => {
-                            const pct =
-                              g.target_amount > 0
-                                ? Math.min(
-                                    100,
-                                    Math.round((g.current_amount / g.target_amount) * 100)
-                                  )
-                                : 0;
-                            const slices = goalMatrix
-                              .filter((m) => m.goal_id === g.id && m.amount > 0)
-                              .sort((a, b) => b.amount - a.amount);
-                            const totalSliceAmt = slices.reduce(
-                              (s, x) => s + x.amount,
-                              0
-                            );
-
-                            return (
-                              <div key={g.id} className="space-y-1.5">
-                                <div className="flex items-center justify-between gap-2 text-xs">
-                                  <span className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5 truncate">
-                                    <span className="truncate privacy-blur">{g.name}</span>
-                                    {g.is_saved_this_month ? (
-                                      <MdCheckCircle
-                                        className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0"
-                                        aria-label="Sudah nabung bulan ini"
-                                      />
-                                    ) : null}
-                                  </span>
-                                  <span className="text-[var(--text-secondary)] tabular-nums shrink-0">
-                                    {formatIDR(g.current_amount, true)} /{" "}
-                                    {formatIDR(g.target_amount, true)}
-                                  </span>
-                                </div>
-
-                                {/* Stacked progress bar by saving account */}
-                                <div className="h-2.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden flex">
-                                  {slices.length > 0 && totalSliceAmt > 0 ? (
-                                    slices.map((sl) => {
-                                      const segWidth =
-                                        (sl.amount / totalSliceAmt) * pct;
-                                      return (
-                                        <div
-                                          key={sl.account_id}
-                                          style={{
-                                            width: `${segWidth}%`,
-                                            backgroundColor:
-                                              accColorMap.get(sl.account_id) ??
-                                              "#7CB518",
-                                          }}
-                                          className="h-full first:rounded-l-full last:rounded-r-full border-r border-[var(--bg-surface)]/60 last:border-r-0"
-                                          title={`${sl.account_name}: ${formatIDR(sl.amount)}`}
-                                        />
-                                      );
-                                    })
-                                  ) : (
-                                    <div
-                                      className="h-full rounded-full bg-[var(--accent-fill)]"
-                                      style={{ width: `${pct}%` }}
-                                    />
-                                  )}
-                                </div>
-
-                                <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-                                  <span>
-                                    {estimateMonthsRemaining(
-                                      g.current_amount,
-                                      g.target_amount,
-                                      g.monthly_target
-                                    )}
-                                  </span>
-                                  {slices.length > 0 ? (
-                                    <span className="truncate text-right tabular-nums">
-                                      {slices
-                                        .map(
-                                          (sl) =>
-                                            `${sl.account_name} ${formatIDR(sl.amount, true)}`
-                                        )
-                                        .join(" • ")}
-                                    </span>
-                                  ) : null}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+                      <SavingTargetProgressChart
+                        mode={savingProgressMode}
+                        goals={summary.goals}
+                        savingAccounts={summary.accounts.filter(
+                          (a) => a.type === "saving"
+                        )}
+                        goalMatrix={goalMatrix}
+                        accountColorMap={accColorMap}
+                      />
                     </CardContent>
                   </Card>
                 </div>
